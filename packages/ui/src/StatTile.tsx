@@ -11,6 +11,13 @@ export type StatTone =
   | 'rose'
   | 'neutral';
 
+/**
+ * `default` is the 24–28px bold figure. `display` sets the figure in the
+ * display face (Bebas Neue) at 36–40px and gives a toned tile the
+ * `Card gradient` wash instead of the flat one.
+ */
+export type StatTileVariant = 'default' | 'display';
+
 export interface StatTileProps extends HTMLAttributes<HTMLDivElement> {
   /** Small uppercase label above the value. */
   label: ReactNode;
@@ -22,6 +29,8 @@ export interface StatTileProps extends HTMLAttributes<HTMLDivElement> {
   icon?: LucideIcon;
   /** Tone palette for the card wash and the icon chip. */
   tone?: StatTone;
+  /** Figure style. Default `'default'`; `'display'` is the large Bebas figure. */
+  variant?: StatTileVariant;
   /**
    * Trend percentage, already rounded. `null`/`undefined` hides the chip.
    * Positive renders green with a leading `+`, negative renders rose.
@@ -76,7 +85,7 @@ export interface StatTileMarkupProps extends Omit<StatTileProps, 'icon'> {
  * @internal Not exported from the package entries.
  */
 export function renderStatTile(
-  { label, value, hint, icon, tone = 'neutral', trendValue, trendUnit = '%', footer, className, ...rest }: StatTileMarkupProps,
+  { label, value, hint, icon, tone = 'neutral', variant = 'default', trendValue, trendUnit = '%', footer, className, ...rest }: StatTileMarkupProps,
   ref?: Ref<HTMLDivElement>,
 ) {
   const showTrend = typeof trendValue === 'number' && Number.isFinite(trendValue);
@@ -88,7 +97,12 @@ export function renderStatTile(
     <div
       ref={ref}
       {...rest}
-      className={['pr-stat-tile', `pr-stat-tile--${tone}`, className].filter(Boolean).join(' ')}
+      className={[
+        'pr-stat-tile',
+        `pr-stat-tile--${tone}`,
+        variant === 'display' ? 'pr-stat-tile--display' : null,
+        className,
+      ].filter(Boolean).join(' ')}
     >
       <div className="pr-stat-tile__body">
         <div className="pr-stat-tile__main">

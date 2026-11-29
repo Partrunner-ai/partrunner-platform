@@ -43,7 +43,7 @@ export {
 } from './Card';
 export { Slot, type SlotAllProps, type SlotProps } from './Slot';
 export { StatTile, type StatTileProps } from './server/StatTile';
-export { type StatTone } from './StatTile';
+export { type StatTileVariant, type StatTone } from './StatTile';
 export {
   StatTileGrid,
   type StatTileGridColumns,

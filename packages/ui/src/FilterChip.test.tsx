@@ -46,6 +46,36 @@ describe('FilterChip', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('adds the compact size and its tone modifier only for size="compact"', () => {
+    const { getByRole, rerender } = render(
+      <FilterChip active tone="warning" dot>
+        Pendiente
+      </FilterChip>,
+    );
+    const chip = getByRole('button', { name: 'Pendiente' });
+    expect(chip.className).toBe('pr-filter-chip');
+    rerender(
+      <FilterChip active tone="warning" dot size="compact">
+        Pendiente
+      </FilterChip>,
+    );
+    expect(chip.className).toBe('pr-filter-chip pr-filter-chip--compact pr-filter-chip--warning');
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    rerender(<FilterChip size="compact">Todas</FilterChip>);
+    expect(getByRole('button', { name: 'Todas' }).className).toBe(
+      'pr-filter-chip pr-filter-chip--compact pr-filter-chip--neutral',
+    );
+  });
+
+  it('draws a 12px icon in a compact chip', () => {
+    const { container } = render(
+      <FilterChip size="compact" icon={Truck}>
+        Flotillas
+      </FilterChip>,
+    );
+    expect(container.querySelector('.pr-filter-chip__icon')?.getAttribute('width')).toBe('12');
+  });
+
   it('forwards its ref, class and rest props', () => {
     const ref = createRef<HTMLButtonElement>();
     render(

@@ -323,6 +323,7 @@ export {
   StatTile,
   type StatTileProps,
   type StatTone,
+  type StatTileVariant,
 } from './StatTile';
 export {
   Toolbar,
@@ -363,6 +364,7 @@ export {
   FilterChip,
   FilterChipRow,
   type FilterChipProps,
+  type FilterChipSize,
   type FilterChipRowProps,
 } from './FilterChip';
 export {

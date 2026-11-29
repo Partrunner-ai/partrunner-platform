@@ -153,6 +153,14 @@ describe('server entry: same markup as the main entry', () => {
     expect(fromServer).toContain('stroke-width="2.25"');
   });
 
+  it('StatTile renders the display variant the same on both entries', () => {
+    const props = { label: 'Vencidas', value: 7, tone: 'rose', variant: 'display' } as const;
+    const fromServer = renderToStaticMarkup(<server.StatTile {...props} icon={<Truck />} />);
+    const fromClient = renderToStaticMarkup(<main.StatTile {...props} icon={Truck} />);
+    expect(fromServer).toBe(fromClient);
+    expect(fromServer).toContain('pr-stat-tile pr-stat-tile--rose pr-stat-tile--display');
+  });
+
   it('StatTile keeps the props an icon element sets itself', () => {
     const { container } = render(<server.StatTile label="x" value={1} icon={<Truck strokeWidth={1.5} />} />);
     expect(container.querySelector('.pr-stat-tile__icon svg')!.getAttribute('stroke-width')).toBe('1.5');
