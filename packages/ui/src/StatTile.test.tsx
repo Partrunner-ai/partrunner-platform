@@ -96,4 +96,19 @@ describe('StatTile', () => {
     expect(container.querySelector('.pr-stat-tile__trend--up')).not.toBeNull();
     expect(container.querySelector('.pr-stat-tile__icon')).not.toBeNull();
   });
+
+  it('keeps the default variant without a display class', () => {
+    const { container } = render(<StatTile label="x" value={1} tone="blue" />);
+    expect(container.firstElementChild!.className).toBe('pr-stat-tile pr-stat-tile--blue');
+  });
+
+  it('adds the display modifier for variant="display" next to the tone', () => {
+    const { container } = render(
+      <StatTile label="Vencidas" value={7} tone="rose" variant="display" className="extra" />,
+    );
+    expect(container.firstElementChild!.className).toBe(
+      'pr-stat-tile pr-stat-tile--rose pr-stat-tile--display extra',
+    );
+    expect(container.querySelector('.pr-stat-tile__value')?.textContent).toBe('7');
+  });
 });

@@ -139,6 +139,24 @@ describe('SegmentedControl', () => {
     );
   });
 
+  it('takes the compact size and keeps radio semantics', () => {
+    const onChange = vi.fn();
+    const { getByRole } = render(
+      <SegmentedControl
+        aria-label="Vista"
+        size="compact"
+        value="all"
+        onChange={onChange}
+        options={OPTIONS}
+      />,
+    );
+    const group = getByRole('radiogroup', { name: 'Vista' });
+    expect(group.className).toBe('pr-segmented pr-segmented--compact');
+    expect(getByRole('radio', { name: 'Todas 128' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(getByRole('radio', { name: 'Mis' }));
+    expect(onChange).toHaveBeenCalledWith('mine');
+  });
+
   it('takes size, fullWidth, id and an aria-labelledby alternative', () => {
     const { getByRole } = render(
       <>

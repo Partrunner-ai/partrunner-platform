@@ -12,14 +12,17 @@ export interface SegmentedOption<T extends string> {
   disabled?: boolean;
 }
 
-export type SegmentedControlSize = 'md' | 'lg';
+export type SegmentedControlSize = 'md' | 'lg' | 'compact';
 
 interface SegmentedControlBaseProps<T extends string> {
   /** The checked option, or `null` when none is. */
   value: T | null;
   onChange: (value: T) => void;
   options: ReadonlyArray<SegmentedOption<T>>;
-  /** Option height 40px (`md`) or 44px (`lg`). */
+  /**
+   * Option height 40px (`md`) or 44px (`lg`). `compact` is a 32px option on a
+   * bordered track (40px in all) with a black active pill.
+   */
   size?: SegmentedControlSize;
   /** Options share the full width instead of sizing to their labels. */
   fullWidth?: boolean;
@@ -135,7 +138,9 @@ export function SegmentedControl<T extends string>({
             }}
             onKeyDown={(event) => onKeyDown(event, option)}
           >
-            {Icon ? <Icon size={14} aria-hidden className="pr-segmented__icon" /> : null}
+            {Icon ? (
+              <Icon size={size === 'compact' ? 12 : 14} aria-hidden className="pr-segmented__icon" />
+            ) : null}
             <span className="pr-segmented__label">{option.label}</span>
             {typeof option.count === 'number' ? (
               <span className="pr-segmented__count">{option.count}</span>

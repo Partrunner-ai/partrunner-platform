@@ -230,6 +230,39 @@ describe('the stat tile trend chip', () => {
   });
 });
 
+describe('the compact list variants', () => {
+  it('sets the StatTile display figure in the display face from 36px', () => {
+    const value = rule('.pr-stat-tile--display .pr-stat-tile__value');
+    expect(value).toContain('var(--pr-font-title');
+    expect(value).toContain('font-size: 36px');
+    expect(value).toContain('tabular-nums');
+    expect(exactRule('.pr-stat-tile--display.pr-stat-tile--rose')).toContain(
+      'linear-gradient(140deg, var(--pr-surface) 0%, var(--pr-tone-rose-bg) 100%)',
+    );
+  });
+
+  it('keeps a 28px compact chip on a 40px hit area and tints it by tone when active', () => {
+    expect(exactRule('.pr-filter-chip--compact')).toContain('min-height: 28px');
+    expect(exactRule('.pr-filter-chip--compact::before')).toContain('inset: -6px 0');
+    const tinted = css.slice(
+      css.indexOf(".pr-filter-chip--compact.pr-filter-chip--danger[aria-pressed='true']"),
+    );
+    expect(tinted).toContain('var(--pr-danger)');
+    expect(css).not.toContain('.pr-filter-chip--compact.pr-filter-chip--neutral');
+  });
+
+  it('gives the compact segmented control 32px options on a 40px track with an ink pill', () => {
+    expect(exactRule('.pr-segmented--compact')).toContain('padding: 4px');
+    expect(exactRule('.pr-segmented--compact .pr-segmented__option')).toContain('min-height: 32px');
+    expect(exactRule('.pr-segmented--compact .pr-segmented__option::before')).toContain(
+      'inset: -4px 0',
+    );
+    const checked = exactRule(".pr-segmented--compact .pr-segmented__option[aria-checked='true']");
+    expect(checked).toContain('background: var(--pr-fg)');
+    expect(checked).toContain('color: var(--pr-bg)');
+  });
+});
+
 describe('the bare input', () => {
   it('carries the border itself, not on a wrapper', () => {
     // `.pr-field__input` is transparent and borderless by design — the composite

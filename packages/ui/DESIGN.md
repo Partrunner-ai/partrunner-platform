@@ -282,11 +282,11 @@ Do not choose between two components for one job. If a job is not in the table, 
 | Page title block | `PageHeader` | a local header component, a hero card |
 | Titled section inside a page | `SectionHeading` | `PageHeader` twice |
 | Gap between your own blocks | `Stack` (`gap`: `xs` 4, `sm` 8, `md` 12, `lg` 16 or `xl` 24 px) | margin utilities, a flex `div` with a class |
-| KPI figures in a row | `StatTile` in `StatTileGrid` (`trendValue`; `trendUnit=" pp"` for percentage points, default `%`) | `Card` with a big number |
+| KPI figures in a row | `StatTile` in `StatTileGrid` (`trendValue`; `trendUnit=" pp"` for percentage points, default `%`; `tone` for the tinted wash; `variant="display"` for the large Bebas figure) | `Card` with a big number |
 | Move between **routes** | `NavigationTabs` (`currentPath`, `items`, the router's `LinkComponent`) | `Tabs`, buttons with `role="tab"` |
 | **Parts of one record** or one section, each with its own content | `Tabs` | `SegmentedControl` |
-| **Which list or view** the page shows (Todas / Mías, Por revisar / Planes, lista / tablero) | `SegmentedControl` | two `Button`s with `aria-pressed` |
-| Filter on one field, ≤ 7 values, with counts | `FilterChip` in `FilterChipRow` | `Badge` as a button |
+| **Which list or view** the page shows (Todas / Mías, Por revisar / Planes, lista / tablero) | `SegmentedControl` (`size="compact"` in a dense desktop toolbar) | two `Button`s with `aria-pressed` |
+| Filter on one field, ≤ 7 values, with counts | `FilterChip` in `FilterChipRow` (`size="compact"` for a dense status row) | `Badge` as a button |
 | Any other filter | `MultiSelect variant="filter"` | one select per filter |
 | Date window of a list | `DateRangeFilter` | two date inputs |
 | Date field in a form | `DatePicker` | `DateRangeFilter` |
@@ -341,6 +341,16 @@ Do not store class names in a map.
   Its `label` names the table for a screen reader.
 - `TableFrame count` shows a number; `countLabel={(count) => `${count} planes`}` changes its text.
 - `SegmentedControl` is as wide as its options. Pass `fullWidth` only inside a narrow panel.
+- The compact variants are for a dense desktop list (a status row above a table, a view switch in
+  its toolbar). Their hit area stays 40px; only the visible part is smaller.
+  - `FilterChip size="compact"` is a 28px pill with 11px text. When it is active, a chip with a
+    non-neutral `tone` takes that tone's tint (the `Badge` colours). A `neutral` chip stays ink.
+    The default `size="md"` chip is always ink when active.
+  - `SegmentedControl size="compact"` has 32px options on a bordered 40px track, so it is as tall
+    as the inputs in the same toolbar. The checked option is a black ink pill.
+  - `StatTile variant="display"` sets the figure in Bebas Neue at 36px (40px from 640px up). A
+    toned display tile takes the `Card tone gradient` wash. Use one variant for all the tiles of
+    one `StatTileGrid`.
 - `ItemRow tone` marks urgency with an accent bar on the start edge; pair it with a `Badge`, so
   colour is never the only signal. `ItemRow footer` is the third line; it takes text and a
   `Badge` at the start, not buttons or links.
