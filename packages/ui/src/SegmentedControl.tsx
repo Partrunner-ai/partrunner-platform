@@ -10,6 +10,13 @@ export interface SegmentedOption<T extends string> {
   /** Rows behind this view, in tabular figures. */
   count?: number;
   disabled?: boolean;
+  /** Native tooltip on the option button. */
+  title?: string;
+  /**
+   * The checked option takes the brand accent (gradient, ink text, accent
+   * shadow) instead of the ink pill. Use it on one option of a control.
+   */
+  brand?: boolean;
 }
 
 export type SegmentedControlSize = 'md' | 'lg' | 'compact';
@@ -132,7 +139,12 @@ export function SegmentedControl<T extends string>({
             disabled={option.disabled}
             data-slot="segmented-option"
             data-state={isChecked ? 'checked' : 'unchecked'}
-            className="pr-segmented__option"
+            title={option.title}
+            className={
+              option.brand && isChecked
+                ? 'pr-segmented__option pr-segmented__option--brand'
+                : 'pr-segmented__option'
+            }
             onClick={() => {
               if (!option.disabled) select(option);
             }}

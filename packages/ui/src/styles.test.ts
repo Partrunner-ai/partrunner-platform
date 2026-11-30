@@ -263,6 +263,23 @@ describe('the compact list variants', () => {
   });
 });
 
+describe('the StatTile button and the brand segmented option', () => {
+  it('rings an active StatTile button and keeps the focus ring visible', () => {
+    const ring = exactRule('.pr-stat-tile--active,\n.pr-stat-tile--active:hover');
+    expect(ring).toContain('0 0 0 2px var(--pr-bg)');
+    expect(ring).toContain('var(--pr-accent) 70%');
+    expect(rule('button.pr-stat-tile')).toContain('text-align: start');
+    expect(rule('button.pr-stat-tile:focus-visible')).toContain('var(--pr-focus-ring)');
+  });
+
+  it('takes the accent gradient, ink and shadow tokens for a checked brand option', () => {
+    const brand = exactRule(".pr-segmented__option--brand[aria-checked='true'],\n.pr-segmented__option--brand[aria-checked='true']:hover:not(:disabled),\n.pr-segmented--compact .pr-segmented__option--brand[aria-checked='true']");
+    expect(brand).toContain('var(--pr-accent-gradient)');
+    expect(brand).toContain('color: var(--pr-accent-ink)');
+    expect(brand).toContain('box-shadow: var(--pr-shadow-accent)');
+  });
+});
+
 describe('the bare input', () => {
   it('carries the border itself, not on a wrapper', () => {
     // `.pr-field__input` is transparent and borderless by design — the composite

@@ -3904,6 +3904,37 @@ button.pr-stepper__dot:focus-visible {
   }
 }
 
+/* `onSelect`: the tile is a real button. Reset the button box, keep the tile
+   look and the start-aligned text; the hover lift is the tile's own. Active
+   is a 2px accent ring, offset by 2px of the page background. */
+button.pr-stat-tile {
+  display: block;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+button.pr-stat-tile:active {
+  transform: translateY(0);
+}
+button.pr-stat-tile:focus-visible {
+  outline: none;
+  box-shadow: var(--pr-focus-ring);
+}
+.pr-stat-tile--active,
+.pr-stat-tile--active:hover {
+  box-shadow:
+    0 0 0 2px var(--pr-bg),
+    0 0 0 4px color-mix(in srgb, var(--pr-accent) 70%, transparent);
+}
+button.pr-stat-tile.pr-stat-tile--active:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--pr-bg),
+    0 0 0 4px color-mix(in srgb, var(--pr-accent) 70%, transparent),
+    var(--pr-focus-ring);
+}
+
 /* ───────────────────────── Toolbar ───────────────────────── */
 
 /* Glass surface, same recipe as the shell chrome at half the blur: separates
@@ -4490,6 +4521,25 @@ button.pr-stepper__dot:focus-visible {
 }
 .pr-segmented--compact .pr-segmented__option[aria-checked='true'] .pr-segmented__count {
   background: color-mix(in srgb, var(--pr-bg) 20%, transparent);
+  color: inherit;
+}
+
+/* `brand` on a checked option: the accent gradient with accent ink and the
+   accent shadow instead of the default pill. The class is only set while the
+   option is checked. The hover and compact selectors repeat the rule at higher
+   specificity so it wins over the hover colour and the compact ink pill. */
+.pr-segmented__option--brand[aria-checked='true'],
+.pr-segmented__option--brand[aria-checked='true']:hover:not(:disabled),
+.pr-segmented--compact .pr-segmented__option--brand[aria-checked='true'] {
+  border-color: transparent;
+  background: var(--pr-accent);
+  background-image: var(--pr-accent-gradient);
+  color: var(--pr-accent-ink);
+  box-shadow: var(--pr-shadow-accent);
+}
+.pr-segmented__option--brand[aria-checked='true'] .pr-segmented__count,
+.pr-segmented--compact .pr-segmented__option--brand[aria-checked='true'] .pr-segmented__count {
+  background: color-mix(in srgb, var(--pr-accent-ink) 12%, transparent);
   color: inherit;
 }
 
