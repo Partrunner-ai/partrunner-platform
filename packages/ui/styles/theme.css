@@ -3915,6 +3915,13 @@ button.pr-stat-tile {
   text-align: start;
   cursor: pointer;
 }
+/* A button holds spans, not div or p: give the text spans the block layout of
+   the paragraphs they replace. */
+button.pr-stat-tile .pr-stat-tile__label,
+button.pr-stat-tile .pr-stat-tile__value,
+button.pr-stat-tile .pr-stat-tile__hint {
+  display: block;
+}
 button.pr-stat-tile:active {
   transform: translateY(0);
 }
@@ -4541,6 +4548,14 @@ button.pr-stat-tile.pr-stat-tile--active:focus-visible {
 .pr-segmented--compact .pr-segmented__option--brand[aria-checked='true'] .pr-segmented__count {
   background: color-mix(in srgb, var(--pr-accent-ink) 12%, transparent);
   color: inherit;
+}
+
+/* A checked brand option with keyboard focus keeps the accent shadow and adds
+   the focus ring. The compact selector repeats it to beat the compact focus rule. */
+.pr-segmented__option--brand[aria-checked='true']:focus-visible,
+.pr-segmented__option--brand[aria-checked='true']:hover:not(:disabled):focus-visible,
+.pr-segmented--compact .pr-segmented__option--brand[aria-checked='true']:focus-visible {
+  box-shadow: var(--pr-shadow-accent), var(--pr-focus-ring);
 }
 
 @media (prefers-reduced-motion: reduce) {

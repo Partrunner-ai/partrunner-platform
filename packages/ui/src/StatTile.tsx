@@ -41,7 +41,11 @@ export interface StatTileProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onS
    * percentage points.
    */
   trendUnit?: string;
-  /** Footer area for secondary metrics, right-aligned and truncated. */
+  /**
+   * Footer area for secondary metrics, right-aligned and truncated. It must
+   * not hold interactive elements when `onSelect` is set, because the tile is
+   * then a button.
+   */
   footer?: ReactNode;
   /**
    * Makes the tile a button (`<button type="button" aria-pressed>`) that calls
@@ -112,20 +116,24 @@ export function renderStatTile(
     className,
   ].filter(Boolean).join(' ');
 
+  // A button may hold phrasing content only, so button mode uses spans.
+  const Block = interactive ? 'span' : 'div';
+  const Text = interactive ? 'span' : 'p';
+
   const content = (
     <>
-      <div className="pr-stat-tile__body">
-        <div className="pr-stat-tile__main">
-          <p className="pr-stat-tile__label">{label}</p>
-          <p className="pr-stat-tile__value">{value}</p>
-          {hint != null ? <p className="pr-stat-tile__hint">{hint}</p> : null}
-        </div>
+      <Block className="pr-stat-tile__body">
+        <Block className="pr-stat-tile__main">
+          <Text className="pr-stat-tile__label">{label}</Text>
+          <Text className="pr-stat-tile__value">{value}</Text>
+          {hint != null ? <Text className="pr-stat-tile__hint">{hint}</Text> : null}
+        </Block>
         {isValidElement(iconNode) ? (
-          <div className="pr-stat-tile__icon">{iconNode}</div>
+          <Block className="pr-stat-tile__icon">{iconNode}</Block>
         ) : null}
-      </div>
+      </Block>
       {showTrend || footer != null ? (
-        <div className="pr-stat-tile__meta">
+        <Block className="pr-stat-tile__meta">
           {showTrend ? (
             <span
               className={[
@@ -141,8 +149,8 @@ export function renderStatTile(
           ) : (
             <span />
           )}
-          {footer != null ? <div className="pr-stat-tile__footer">{footer}</div> : null}
-        </div>
+          {footer != null ? <Block className="pr-stat-tile__footer">{footer}</Block> : null}
+        </Block>
       ) : null}
     </>
   );

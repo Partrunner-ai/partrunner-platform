@@ -278,6 +278,19 @@ describe('the StatTile button and the brand segmented option', () => {
     expect(brand).toContain('color: var(--pr-accent-ink)');
     expect(brand).toContain('box-shadow: var(--pr-shadow-accent)');
   });
+
+  it('keeps the focus ring with the accent shadow on a focused checked brand option', () => {
+    const focus = exactRule(".pr-segmented__option--brand[aria-checked='true']:focus-visible,\n.pr-segmented__option--brand[aria-checked='true']:hover:not(:disabled):focus-visible,\n.pr-segmented--compact .pr-segmented__option--brand[aria-checked='true']:focus-visible");
+    expect(focus).toContain('var(--pr-shadow-accent)');
+    expect(focus).toContain('var(--pr-focus-ring)');
+    expect(css.indexOf(".pr-segmented__option--brand[aria-checked='true']:focus-visible")).toBeGreaterThan(
+      css.indexOf(".pr-segmented--compact .pr-segmented__option--brand[aria-checked='true'] {") ,
+    );
+  });
+
+  it('gives the StatTile text spans block layout inside the button', () => {
+    expect(exactRule('button.pr-stat-tile .pr-stat-tile__label,\nbutton.pr-stat-tile .pr-stat-tile__value,\nbutton.pr-stat-tile .pr-stat-tile__hint')).toContain('display: block');
+  });
 });
 
 describe('the bare input', () => {

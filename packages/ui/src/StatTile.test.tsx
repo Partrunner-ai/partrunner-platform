@@ -159,4 +159,14 @@ describe('StatTile', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
+
+  it('holds no div or p inside the button, so the markup is valid', () => {
+    const { getByRole } = render(
+      <StatTile label="x" value={1} hint="h" icon={Truck} trendValue={2} footer="f" onSelect={() => {}} />,
+    );
+    const button = getByRole('button');
+    expect(button.querySelector('div, p')).toBeNull();
+    expect(button.querySelector('span.pr-stat-tile__label')).not.toBeNull();
+    expect(button.querySelector('span.pr-stat-tile__footer')).not.toBeNull();
+  });
 });
