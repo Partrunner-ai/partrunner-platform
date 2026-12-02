@@ -100,7 +100,7 @@ export interface TableProps<T> {
   getRowAriaLabel?: (row: T) => string;
   /** Replaces the whole table with a skeleton of the same shape. */
   loading?: boolean;
-  /** Shown instead of the table when `rows` is empty. A string becomes the title. */
+  /** Shown below the header row when `rows` is empty. A string becomes the title; `null` hides it. */
   empty?: ReactNode;
   /** Shown instead of the table, and takes precedence over `empty`. */
   error?: ReactNode;
@@ -210,6 +210,8 @@ export function DataTable<T>({
   const dense = densityModifier ? ` ${densityModifier}` : '';
 
   const isEmpty = rows.length === 0;
+  // `undefined` keeps the default; null and booleans (`cond && 'Sin datos'`) show nothing.
+  const showEmpty = empty === undefined || (empty !== null && typeof empty !== 'boolean');
   const emptyNode = typeof empty === 'string' ? <EmptyState title={empty} /> : empty;
 
   return (
@@ -226,9 +228,7 @@ export function DataTable<T>({
         className={'pr-table__scroll' + (maxHeight !== undefined ? ' pr-table__scroll--capped' : '')}
         role="region"
         aria-label={label}
-        // With no rows there is nothing to scroll to by keyboard, and 2.10.0 had
-        // no focusable region in that state either.
-        tabIndex={isEmpty ? undefined : 0}
+        tabIndex={0}
         style={
           maxHeight !== undefined
             ? { maxHeight: typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight }
@@ -324,7 +324,7 @@ export function DataTable<T>({
             off. A block here takes the visible width of the scroll box. The table
             above still has its headers and no rows, which a screen reader reads
             as an empty table, followed by this text. */}
-        {isEmpty && empty !== null ? (
+        {isEmpty && showEmpty ? (
           <div className="pr-table__empty-block">{emptyNode}</div>
         ) : null}
       </div>

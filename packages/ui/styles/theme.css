@@ -2842,6 +2842,10 @@
   width: 100%;
   border-top: 1px solid var(--pr-border);
 }
+/* A sticky header already draws its own 1px line under itself. */
+.pr-table--sticky-header ~ .pr-table__empty-block {
+  border-top: 0;
+}
 .pr-table__cell--start { text-align: left; }
 .pr-table__cell--center { text-align: center; }
 /* Numbers line up on the right, and tabular figures stop them dancing as they

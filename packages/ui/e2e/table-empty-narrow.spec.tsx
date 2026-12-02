@@ -31,8 +31,14 @@ for (const mode of ['light', 'dark'] as const) {
     });
     await inside();
 
-    // No new Tab stop: the empty scroll region is not focusable.
-    await expect(scroll).not.toHaveAttribute('tabindex', /.*/);
+    // The headers are wider than the box, so the region stays reachable by keyboard.
+    await scroll.evaluate((node) => {
+      node.scrollLeft = 0;
+    });
+    await page.keyboard.press('Tab');
+    await expect(scroll).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => scroll.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
 
     if (capture) {
       await scroll.evaluate((node) => {

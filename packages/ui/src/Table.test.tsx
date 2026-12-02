@@ -58,11 +58,20 @@ describe('Table', () => {
     expect(block?.previousElementSibling?.tagName).toBe('TABLE');
   });
 
-  it('renders no empty node for empty={null}, and no Tab stop when there are no rows', () => {
-    const { container } = render(<Table columns={columns} rows={[]} empty={null} />);
-    expect(container.querySelector('.pr-table__empty-block')).toBeNull();
-    expect(container.querySelectorAll('thead th')).toHaveLength(columns.length);
-    expect(container.querySelector('.pr-table__scroll')?.hasAttribute('tabindex')).toBe(false);
+  it('renders no empty node for null or a boolean, and the default for undefined', () => {
+    for (const empty of [null, false, true]) {
+      const { container, unmount } = render(<Table columns={columns} rows={[]} empty={empty} />);
+      expect(container.querySelector('.pr-table__empty-block')).toBeNull();
+      expect(container.querySelectorAll('thead th')).toHaveLength(columns.length);
+      unmount();
+    }
+    const { container } = render(<Table columns={columns} rows={[]} empty={undefined} />);
+    expect(container.querySelector('.pr-table__empty-block')?.textContent).toBe('Sin datos');
+  });
+
+  it('keeps the scroll region focusable when the table has no rows', () => {
+    const { container } = render(<Table columns={columns} rows={[]} />);
+    expect(container.querySelector('.pr-table__scroll')?.getAttribute('tabindex')).toBe('0');
   });
 
   it('keeps the scroll region focusable when there are rows', () => {
@@ -70,15 +79,25 @@ describe('Table', () => {
     expect(container.querySelector('.pr-table__scroll')?.getAttribute('tabindex')).toBe('0');
   });
 
-  it('TableEmpty keeps an empty-string child instead of the default', () => {
-    render(
+  it('TableEmpty with null children renders an empty cell, with none the default text', () => {
+    const { unmount } = render(
       <TableRoot>
         <TableBody>
-          <TableEmpty colSpan={2}>{''}</TableEmpty>
+          <TableEmpty colSpan={2}>{null}</TableEmpty>
         </TableBody>
       </TableRoot>,
     );
     expect(screen.queryByText('Sin datos')).toBeNull();
+    expect(document.querySelector('td')?.textContent).toBe('');
+    unmount();
+    render(
+      <TableRoot>
+        <TableBody>
+          <TableEmpty colSpan={2} />
+        </TableBody>
+      </TableRoot>,
+    );
+    expect(screen.getByText('Sin datos')).toBeTruthy();
   });
 
   it('TableEmpty defaults to a «Sin datos» empty state', () => {

@@ -5,6 +5,9 @@ import { ArrowRight, Plus } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button';
 import { Spinner } from './Feedback';
+import { IconTile } from './IconTile';
+import { Badge } from './Badge';
+import { Avatar } from './Avatar';
 
 describe('Button', () => {
   it('renders a real button by default', async () => {
@@ -242,6 +245,30 @@ describe('the link variant', () => {
       expect(sp.getAttribute('aria-hidden')).toBeNull();
       // md Spinner, as in 2.10.0: 18px, not the button's 16px.
       expect(sp.querySelector('svg')!.getAttribute('width')).toBe('18');
+    });
+
+    it('renders package components with their own size scale as outside a Button', () => {
+      const outside = render(
+        <div>
+          <IconTile icon={Plus} data-testid="t" />
+          <Badge data-testid="b">Ok</Badge>
+          <Avatar name="Ada Lovelace" data-testid="a" />
+        </div>,
+      );
+      const html = (id: string) => outside.getByTestId(id).outerHTML;
+      const [t, b, a] = [html('t'), html('b'), html('a')];
+      outside.unmount();
+      render(
+        <>
+          <Button icon={<IconTile icon={Plus} data-testid="t" />}>Uno</Button>
+          <Button icon={<Badge data-testid="b">Ok</Badge>}>Dos</Button>
+          <Button icon={<Avatar name="Ada Lovelace" data-testid="a" />}>Tres</Button>
+        </>,
+      );
+      expect(screen.getByTestId('t').outerHTML).toBe(t);
+      expect(screen.getByTestId('b').outerHTML).toBe(b);
+      expect(screen.getByTestId('a').outerHTML).toBe(a);
+      expect(t).not.toContain('--16');
     });
 
     it('uses 14px on xs', () => {

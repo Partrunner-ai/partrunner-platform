@@ -8,7 +8,11 @@ import {
 } from 'react';
 import { Loader2, type LucideIcon } from 'lucide-react';
 import { Slot } from './Slot';
+import { Avatar } from './Avatar';
+import { Badge } from './Badge';
 import { Spinner } from './Feedback';
+import { IconTile } from './IconTile';
+import { StatusDot } from './StatusDot';
 import { withIconDefaults } from './iconElement';
 
 export type ButtonVariant =
@@ -29,6 +33,12 @@ export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon';
  * Both forms are useful: pass a component for package-owned sizing or a
  * rendered element when the caller owns its exact treatment.
  */
+/**
+ * Package components whose `size` is a named scale (`sm | md | lg`), not pixels.
+ * The default icon size must never reach them: a pixel value is not on their scale.
+ */
+const OWN_SIZE_SCALE = new Set<unknown>([Spinner, IconTile, Badge, Avatar, StatusDot]);
+
 export type ButtonIcon = LucideIcon | ReactElement;
 
 export interface ButtonProps
@@ -114,11 +124,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     : isValidElement(Icon)
       ? withIconDefaults(
           Icon,
-          // The package Spinner has its own size scale (sm | md | lg), so a
-          // pixel size would be invalid there. Lucide already hides an icon
-          // that has no accessible name, so no `aria-hidden` default is set:
-          // an icon with an `aria-label` keeps its name.
-          Icon.type === Spinner ? {} : { size: iconSize },
+          // Button adds no aria prop, as in 2.10.0. Lucide itself hides an icon
+          // with no accessible name (recent versions), and an icon with an
+          // `aria-label` keeps its name.
+          OWN_SIZE_SCALE.has(Icon.type) ? {} : { size: iconSize },
         )
       : (() => {
           const IconComponent = Icon as LucideIcon;
