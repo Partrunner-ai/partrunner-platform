@@ -112,6 +112,7 @@ import {
   TableBody,
   TableCaption,
   TableCell,
+  TableEmpty,
   TableFooter,
   TableHead,
   TableHeader,
@@ -545,6 +546,17 @@ function UiCatalog({ mode }: { mode: CatalogMode }) {
           <Button loading>Guardando</Button>
           <Button disabled>Deshabilitado</Button>
         </div>
+        <div className="catalog__row" data-testid="button-tones">
+          <Button variant="outline" tone="danger">Rechazar</Button>
+          <Button variant="outline" tone="success">Reactivar</Button>
+          <Button variant="ghost" tone="danger">Desactivar</Button>
+          <Button variant="ghost" tone="success">Aprobar</Button>
+          <Button variant="outline" tone="danger" disabled>Rechazar</Button>
+          <Button variant="outline" icon={<Plus />}>Icono como elemento</Button>
+          <Button variant="outline" fullWidth align="start" icon={Search}>
+            Fila alineada al inicio
+          </Button>
+        </div>
         <div className="catalog__row">
           <Button data-testid="direct-outline-sm" variant="outline" size="sm">
             Direct action
@@ -686,6 +698,9 @@ function UiCatalog({ mode }: { mode: CatalogMode }) {
             fullWidth
           />
           <Input label="Placa" defaultValue="ABC-123" error="La placa ya está asignada" fullWidth />
+          <Input label="Folio" defaultValue="F-0042" warning="Ese folio se usó la semana pasada" fullWidth />
+          <Input label="Cliente" defaultValue="Coppel" readOnly fullWidth />
+          <Input label="Monto (MXN)" defaultValue="1,250.00" leading="$" affix="box" fullWidth />
           <Select
             label="Tipo de unidad"
             placeholder="Selecciona una opción"
@@ -717,6 +732,14 @@ function UiCatalog({ mode }: { mode: CatalogMode }) {
             hint="Evita datos personales o sensibles."
             fullWidth
           />
+          <Textarea
+            label="Notas fijas"
+            defaultValue="Esta nota no se puede cambiar de tamaño."
+            resize="none"
+            warning="Revisa el texto antes de enviar."
+            fullWidth
+          />
+          <Textarea label="Comentario del sistema" defaultValue="Solo lectura" readOnly fullWidth />
           <Textarea
             label="Motivo de rechazo"
             defaultValue=""
@@ -776,6 +799,12 @@ function UiCatalog({ mode }: { mode: CatalogMode }) {
             description="Validaremos el archivo antes de enviar cambios."
             hint="CSV de hasta 10 MB."
             accept=".csv,text/csv"
+            onFilesSelected={() => undefined}
+            fullWidth
+          />
+          <FileDropzone
+            label="Archivos de soporte (texto por defecto)"
+            multiple
             onFilesSelected={() => undefined}
             fullWidth
           />
@@ -1162,6 +1191,37 @@ function UiCatalog({ mode }: { mode: CatalogMode }) {
               },
             ]}
           />
+
+          <Table
+            label="Sin rutas (conserva los encabezados)"
+            rows={[]}
+            empty="Sin rutas para este filtro"
+            columns={[
+              { key: 'id', header: 'Ruta' },
+              { key: 'client', header: 'Cliente' },
+              { key: 'status', header: 'Estado' },
+            ]}
+          />
+
+          <div style={{ maxHeight: 120, overflow: 'auto' }} data-testid="catalog-sticky-box">
+            <Table aria-label="Encabezado fijo en un contenedor propio" overflow={false} stickyHeader>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ruta</TableHead>
+                  <TableHead>Estado</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {['001', '002', '003', '004', '005', '006'].map((id) => (
+                  <TableRow key={id}>
+                    <TableCell>ROUTE-{id}</TableCell>
+                    <TableCell>En ruta</TableCell>
+                  </TableRow>
+                ))}
+                <TableEmpty colSpan={2}>Fin de la lista</TableEmpty>
+              </TableBody>
+            </Table>
+          </div>
 
           <Table
             aria-label="Workspace access"

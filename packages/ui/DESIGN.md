@@ -334,6 +334,14 @@ Do not store class names in a map.
 
 ### Props that surprise
 
+- `Table` `stickyHeader` pins the header to the nearest scroll ancestor. It is on by default when
+  `maxHeight` is set. Inside a scroll box you own, use `overflow={false}` with `stickyHeader`: with
+  `overflow` on and no `maxHeight`, the wrapper clips vertically and sticky does nothing.
+- An empty `Table` keeps its column headers. In a compound table, put `<TableEmpty colSpan={n} />`
+  (default child: `EmptyState` «Sin datos») in the body.
+- `FileDropzone` speaks Spanish by default and has a plural form with `multiple`; `browseLabel`
+  overrides it. `onFilesRejected(files, source, rejections)` gives each rejected file a reason:
+  `'type'` (does not match `accept`) or `'count'` (extra file while `multiple` is off).
 - `IconButton icon` is an element (`<MoreHorizontal size={16} aria-hidden />`). `EmptyState icon`
   is a component (`icon={Inbox}`). From `@partrunner-ai/ui/server`, `StatTile icon` and
   `EmptyState icon` are elements (`icon={<Inbox />}`): see section 10.
@@ -373,6 +381,17 @@ Do not store class names in a map.
 - Numbers: `numeric` on a table column, on `TableCell` / `TableHead`, and on `DetailItem`
   gives tabular figures. In a table the value is also end-aligned. On `DetailItem` it is
   end-aligned only in a `DetailList` with `layout="inline"`.
+- `Button tone="danger" | "success"` colours an `outline` or `ghost` button (red or green text, and
+  a matching border on `outline`). Other variants ignore it; a filled `variant="danger"` already
+  carries the tone. The label says the action; colour is extra.
+- `Button align="start"` puts the content at the start edge. Use it with `fullWidth` for a button
+  that works as a list row.
+- `Button icon={<Plus />}` (an element) gets the same 16px size as a component icon (14px on
+  `xs`). An explicit `size` on the element, or an app size class such as `size-5`, still wins.
+- `SegmentedControl onReselect` runs when the person clicks the checked option (or presses Enter or
+  Space on it). Use it to clear a filter. `onChange` still fires only when the value changes.
+- `SegmentedControl size="compact"` is the small size. Use it for a toolbar or a dense filter row.
+  The checked option of `md` and `lg` has a 1px ring and weight 600.
 
 ## 4. Hierarchy and density
 
@@ -453,6 +472,18 @@ feels.
   the error `Notice`; a toast is not enough.
 
 `recipes/feedback.md` shows the four channels on one screen.
+
+### Field states: warning, read-only, affix, resize
+
+- **Warning.** `warning="Ese folio se usó la semana pasada"` on `Input`, `Select` or `Textarea` shows an amber
+  border and message. It does not block: no `role="alert"`, no `aria-invalid`. `error` wins when both are set.
+- **Read-only.** Pass the native `readOnly` to `Input` or `Textarea`. The field gets a tinted background and keeps
+  full-contrast text and focus. A `Select` has no read-only state: use `disabled` or show the value as text.
+- **Affix.** `leading="$"` with `affix="box"` draws the unit in a box that touches the border. Name the unit in the
+  label («Monto (MXN)»). The prop is not called `prefix`, which is a native attribute.
+- **Resize.** `Textarea resize="none"` removes the drag handle. The default is `vertical`.
+- **First focus in a `Dialog`.** The default target skips a field inside `.sr-only` or `.pr-visually-hidden`. Name the
+  first field with `initialFocusRef` when the first focusable is not the first thing to fill.
 
 ## 6. Text on the screen
 

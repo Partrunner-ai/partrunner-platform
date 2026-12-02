@@ -9,6 +9,7 @@ import {
   TableBody,
   TableCaption,
   TableCell,
+  TableEmpty,
   TableFooter,
   TableHead,
   TableHeader,
@@ -45,10 +46,46 @@ describe('Table', () => {
     expect(th?.getAttribute('scope')).toBe('col');
   });
 
-  it('shows the empty state instead of an empty table body', () => {
-    render(<Table columns={columns} rows={[]} empty="Sin facturas" />);
+  it('keeps the column headers above the empty state', () => {
+    const { container } = render(<Table columns={columns} rows={[]} empty="Sin facturas" />);
     expect(screen.getByText('Sin facturas')).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(container.querySelectorAll('thead th')).toHaveLength(columns.length);
+    const cells = container.querySelectorAll('tbody td[colspan]');
+    expect(cells).toHaveLength(1);
+    expect(cells[0]?.getAttribute('colspan')).toBe(String(columns.length));
+    expect(cells[0]?.className).toBe('pr-table__td pr-table__empty');
+  });
+
+  it('TableEmpty defaults to a «Sin datos» empty state', () => {
+    render(
+      <TableRoot>
+        <TableBody>
+          <TableEmpty colSpan={3} />
+        </TableBody>
+      </TableRoot>,
+    );
+    expect(screen.getByText('Sin datos')).toBeTruthy();
+    expect(document.querySelector('td')?.getAttribute('colspan')).toBe('3');
+  });
+
+  describe('stickyHeader', () => {
+    it('adds the class with overflow off, for an app-owned scroll box', () => {
+      const { container } = render(
+        <TableRoot overflow={false} stickyHeader>
+          <TableBody />
+        </TableRoot>,
+      );
+      expect(container.querySelector('table')?.className).toContain('pr-table--sticky-header');
+    });
+
+    it('still follows maxHeight alone, and can be turned off', () => {
+      const { container, rerender } = render(<TableRoot maxHeight={200} />);
+      expect(container.querySelector('table')?.className).toContain('pr-table--sticky-header');
+      rerender(<TableRoot maxHeight={200} stickyHeader={false} />);
+      expect(container.querySelector('table')?.className).not.toContain('pr-table--sticky-header');
+      rerender(<TableRoot />);
+      expect(container.querySelector('table')?.className).not.toContain('pr-table--sticky-header');
+    });
   });
 
   it('lets the error win over the empty state — an empty list and a failed one are different', () => {

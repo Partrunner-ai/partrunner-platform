@@ -756,6 +756,33 @@ describe('the separator', () => {
   });
 });
 
+describe('field states: warning, read-only, affix, resize', () => {
+  it('uses the warning token for the border and a tone ink for the text', () => {
+    expect(exactRule('.pr-field--warning .pr-field__control')).toContain('border-color: var(--pr-warning)');
+    expect(exactRule('.pr-field--warning .pr-select__control')).toContain('border-color: var(--pr-warning)');
+    expect(exactRule('.pr-field--warning .pr-textarea')).toContain('border-color: var(--pr-warning)');
+    expect(exactRule('.pr-field__message--warning')).toContain(
+      'color: color-mix(in srgb, var(--pr-warning) 75%, var(--pr-fg))',
+    );
+  });
+
+  it('tints a read-only field without dimming the text', () => {
+    for (const selector of ['.pr-input--readonly', '.pr-field__control--readonly', '.pr-textarea--readonly']) {
+      const body = exactRule(selector);
+      expect(body).toContain('background: color-mix(in srgb, var(--pr-border) 40%, var(--pr-surface))');
+      expect(body).toContain('cursor: default');
+      expect(body).not.toContain('opacity');
+    }
+  });
+
+  it('draws the affix box and the textarea resize none', () => {
+    const affix = exactRule('.pr-field__control--affix-box .pr-field__affix');
+    expect(affix).toContain('align-self: stretch');
+    expect(affix).toContain('color: var(--pr-fg-muted)');
+    expect(exactRule('.pr-textarea--resize-none')).toContain('resize: none');
+  });
+});
+
 describe('the pinned table header', () => {
   const stickyHeaderRules = css.slice(css.indexOf('.pr-table--sticky-header'));
 
@@ -783,6 +810,39 @@ describe('the pinned table header', () => {
     expect(css.indexOf('.pr-table__scroll--capped')).toBeGreaterThan(
       css.indexOf('.pr-table__scroll--compound'),
     );
+  });
+});
+
+describe('Button tone and alignment, and the SegmentedControl active mark', () => {
+  it('colours outline and ghost by tone, with the plain token on the outline border', () => {
+    const danger = exactRule('.pr-btn--outline.pr-btn--tone-danger');
+    expect(danger).toContain('border-color: var(--pr-danger)');
+    expect(danger).toContain('color: color-mix(in srgb, var(--pr-danger) 75%, var(--pr-fg))');
+    const success = exactRule('.pr-btn--outline.pr-btn--tone-success');
+    expect(success).toContain('border-color: var(--pr-success)');
+    expect(exactRule('.pr-btn--ghost.pr-btn--tone-danger')).not.toContain('border-color');
+    expect(exactRule('.pr-btn--ghost.pr-btn--tone-success')).toContain('var(--pr-success) 75%');
+  });
+
+  it('aligns a start button to the start edge', () => {
+    const start = exactRule('.pr-btn--align-start');
+    expect(start).toContain('justify-content: flex-start');
+    expect(start).toContain('text-align: start');
+  });
+
+  it('does not size an icon inside a button, so an app size class can win', () => {
+    expect(css).not.toMatch(/\.pr-btn\s+svg/);
+  });
+
+  it('rings the checked md and lg option and keeps compact and brand as they are', () => {
+    const checked = exactRule(".pr-segmented__option[aria-checked='true']");
+    expect(checked).toContain('font-weight: 600');
+    expect(checked).toContain(
+      'box-shadow: var(--pr-shadow-xs), inset 0 0 0 1px var(--pr-border-strong)',
+    );
+    expect(
+      exactRule(".pr-segmented--compact .pr-segmented__option[aria-checked='true']"),
+    ).toContain('box-shadow: var(--pr-shadow-sm)');
   });
 });
 
@@ -945,5 +1005,11 @@ describe('the list composition set', () => {
     expect(rule('.pr-search-field')).toContain('width: 100%');
     expect(rule('.pr-search-field:not(.pr-search-field--block)')).toContain('width: 16rem');
     expect(css).not.toMatch(/\.pr-search-field[^{]*\{[^}]*\.pr-field__input/);
+  });
+});
+
+describe('the empty table row', () => {
+  it('lets the empty state own the cell padding', () => {
+    expect(exactRule('.pr-table__empty')).toContain('padding: 0');
   });
 });

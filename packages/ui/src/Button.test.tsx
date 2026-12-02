@@ -1,7 +1,7 @@
 import { createRef } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Plus } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button';
 
@@ -174,5 +174,76 @@ describe('the link variant', () => {
     const link = screen.getByRole('link', { name: 'Ver informe' });
     expect(link.className).toContain('pr-btn--link');
     expect(link.getAttribute('href')).toBe('/informe');
+  });
+  describe('tone', () => {
+    it('adds the tone class on outline and ghost', () => {
+      const { rerender } = render(
+        <Button variant="outline" tone="danger">Rechazar</Button>,
+      );
+      expect(screen.getByRole('button').className).toBe(
+        'pr-btn pr-btn--outline pr-btn--md pr-btn--tone-danger',
+      );
+      rerender(<Button variant="ghost" tone="success">Reactivar</Button>);
+      expect(screen.getByRole('button').className).toBe(
+        'pr-btn pr-btn--ghost pr-btn--md pr-btn--tone-success',
+      );
+    });
+
+    it('adds no tone class on other variants or for neutral', () => {
+      const { rerender } = render(<Button tone="danger">Guardar</Button>);
+      expect(screen.getByRole('button').className).toBe('pr-btn pr-btn--primary pr-btn--md');
+      rerender(<Button variant="danger" tone="success">Borrar</Button>);
+      expect(screen.getByRole('button').className).not.toContain('tone');
+      rerender(<Button variant="outline">Cancelar</Button>);
+      expect(screen.getByRole('button').className).toBe('pr-btn pr-btn--outline pr-btn--md');
+      rerender(<Button variant="outline" tone="neutral">Cancelar</Button>);
+      expect(screen.getByRole('button').className).not.toContain('tone');
+    });
+  });
+
+  describe('align', () => {
+    it('adds the start class only for start', () => {
+      const { rerender } = render(<Button align="start" fullWidth>Fila</Button>);
+      expect(screen.getByRole('button').className).toBe(
+        'pr-btn pr-btn--primary pr-btn--md pr-btn--align-start pr-btn--block',
+      );
+      rerender(<Button align="center">Fila</Button>);
+      expect(screen.getByRole('button').className).not.toContain('align');
+    });
+  });
+
+  describe('element icons', () => {
+    const svgOf = () => screen.getByRole('button').querySelector('svg')!;
+
+    it('sizes an element icon like a component icon', () => {
+      render(<Button icon={<Plus />}>Nuevo</Button>);
+      expect(svgOf().getAttribute('width')).toBe('16');
+      expect(svgOf().getAttribute('height')).toBe('16');
+      expect(svgOf().getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('uses 14px on xs', () => {
+      render(<Button size="xs" icon={<Plus />}>Nuevo</Button>);
+      expect(svgOf().getAttribute('width')).toBe('14');
+    });
+
+    it('keeps an explicit size prop on the element', () => {
+      render(<Button icon={<Plus size={20} />}>Nuevo</Button>);
+      expect(svgOf().getAttribute('width')).toBe('20');
+    });
+
+    it('keeps an app size class on the element', () => {
+      render(<Button icon={<Plus className="size-5" />}>Nuevo</Button>);
+      expect(svgOf().getAttribute('class')).toContain('size-5');
+    });
+
+    it('leaves a raw svg untouched', () => {
+      render(
+        <Button icon={<svg data-testid="raw" width="30" height="30" />}>Nuevo</Button>,
+      );
+      const raw = screen.getByTestId('raw');
+      expect(raw.getAttribute('width')).toBe('30');
+      expect(raw.getAttribute('aria-hidden')).toBeNull();
+    });
   });
 });

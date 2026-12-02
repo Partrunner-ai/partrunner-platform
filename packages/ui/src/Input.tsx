@@ -9,24 +9,40 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   hint?: ReactNode;
   /** Presence marks the field invalid; the text replaces `hint`. */
   error?: ReactNode;
+  /** Amber caution, not an error: no alert role, no `aria-invalid`. `error` wins. */
+  warning?: ReactNode;
   inputSize?: InputSize;
   leading?: ReactNode;
   trailing?: ReactNode;
+  /**
+   * `'box'` draws `leading` and `trailing` in a tinted box that touches the border, for a unit
+   * such as "$" or "MXN". Name the unit in the label. Not called `prefix`: that is a native attribute.
+   */
+  affix?: 'plain' | 'box';
   fullWidth?: boolean;
   containerClassName?: string;
 }
 
 type CompositeInputProps = Omit<
   InputProps,
-  'label' | 'hint' | 'error' | 'fullWidth' | 'containerClassName'
+  'label' | 'hint' | 'error' | 'warning' | 'fullWidth' | 'containerClassName'
 >;
 
 const CompositeInput = forwardRef<HTMLInputElement, CompositeInputProps>(function CompositeInput(
-  { inputSize = 'md', leading, trailing, className, ...rest },
+  { inputSize = 'md', leading, trailing, affix = 'plain', className, ...rest },
   ref,
 ) {
   return (
-    <div className={`pr-field__control pr-field__control--${inputSize}`}>
+    <div
+      className={[
+        'pr-field__control',
+        `pr-field__control--${inputSize}`,
+        affix === 'box' ? 'pr-field__control--affix-box' : null,
+        rest.readOnly ? 'pr-field__control--readonly' : null,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       {leading ? <span className="pr-field__affix">{leading}</span> : null}
       <input
         ref={ref}
@@ -52,9 +68,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     label,
     hint,
     error,
+    warning,
     inputSize = 'md',
     leading,
     trailing,
+    affix = 'plain',
     fullWidth = false,
     className,
     containerClassName,
@@ -67,7 +85,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 ) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
-  const message = error ?? hint;
+  const message = error ?? warning ?? hint;
 
   /*
    * A field with nothing around it renders as one `<input>`, not as an input inside
@@ -87,6 +105,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         className={[
           'pr-input',
           `pr-input--${inputSize}`,
+          rest.readOnly ? 'pr-input--readonly' : null,
           fullWidth ? 'pr-input--block' : null,
           containerClassName,
           className,
@@ -107,6 +126,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       inputSize={inputSize}
       leading={leading}
       trailing={trailing}
+      affix={affix}
       className={className}
       disabled={disabled}
       required={required}
@@ -120,6 +140,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         label={label}
         hint={hint}
         error={error}
+        warning={warning}
         required={required}
         disabled={disabled}
         fullWidth={fullWidth}

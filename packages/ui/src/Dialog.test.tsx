@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { createRef, useState } from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { Checkbox } from './Checkbox';
 import { Dialog } from './Dialog';
 import { registerDialogLayerPortal } from './DialogLayer';
 
@@ -391,5 +392,81 @@ describe('dismissal controls', () => {
     );
     expect(document.querySelector('.pr-dialog__body')!.className).toContain('p-0');
     expect(document.querySelector('.pr-dialog__panel')!.className).not.toContain('p-0');
+  });
+});
+
+describe('Dialog initial focus and hidden fields', () => {
+  it('skips a field inside .sr-only and focuses the next one', async () => {
+    render(
+      <Dialog open onClose={() => {}} title="Cierre">
+        <span className="sr-only">
+          <input aria-label="Oculto" />
+        </span>
+        <input aria-label="Visible" />
+      </Dialog>,
+    );
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Visible')));
+  });
+
+  it('skips .pr-visually-hidden too', async () => {
+    render(
+      <Dialog open onClose={() => {}} title="Cierre">
+        <label className="pr-visually-hidden">
+          Archivo <input type="file" />
+        </label>
+        <input aria-label="Visible" />
+      </Dialog>,
+    );
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Visible')));
+  });
+
+  it('still focuses a package Checkbox as the first field', async () => {
+    render(
+      <Dialog open onClose={() => {}} title="Cierre">
+        <Checkbox label="Acepto" />
+        <input aria-label="Otro" />
+      </Dialog>,
+    );
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Acepto')));
+  });
+
+  it('lets initialFocusRef win', async () => {
+    const ref = createRef<HTMLInputElement>();
+    render(
+      <Dialog open onClose={() => {}} title="Cierre" initialFocusRef={ref}>
+        <input aria-label="Primero" />
+        <input aria-label="Elegido" ref={ref} />
+      </Dialog>,
+    );
+    await waitFor(() => expect(document.activeElement).toBe(ref.current));
+  });
+
+  it('falls back to the panel when every candidate is hidden', async () => {
+    render(
+      <Dialog open onClose={() => {}} title="Cierre" hideClose>
+        <span className="sr-only">
+          <input aria-label="Oculto" />
+        </span>
+      </Dialog>,
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('dialog')),
+    );
+  });
+
+  it('keeps the hidden field in the Tab trap', async () => {
+    const user = userEvent.setup();
+    render(
+      <Dialog open onClose={() => {}} title="Cierre" hideClose>
+        <span className="sr-only">
+          <input aria-label="Oculto" />
+        </span>
+        <input aria-label="Visible" />
+      </Dialog>,
+    );
+    const visible = screen.getByLabelText('Visible');
+    await waitFor(() => expect(document.activeElement).toBe(visible));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByLabelText('Oculto'));
   });
 });

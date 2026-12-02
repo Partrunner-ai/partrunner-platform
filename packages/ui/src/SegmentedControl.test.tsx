@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { fireEvent, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { SegmentedControl, type SegmentedOption } from './SegmentedControl';
 
@@ -222,5 +223,63 @@ describe('SegmentedControl', () => {
     expect(group.id).toBe('view');
     expect(group.className).toBe('pr-segmented pr-segmented--lg pr-segmented--block extra');
     expect(getByRole('radio', { name: 'Mis' }).id).toBe('view-mine');
+  });
+  describe('onReselect', () => {
+    const options = [
+      { value: 'all', label: 'Todas' },
+      { value: 'mine', label: 'Mis' },
+      { value: 'off', label: 'Apagada', disabled: true },
+    ] as const;
+    const setup = (value: 'all' | 'mine' | 'off' | null = 'all') => {
+      const onChange = vi.fn();
+      const onReselect = vi.fn();
+      const view = render(
+        <SegmentedControl
+          aria-label="Vista"
+          value={value}
+          onChange={onChange}
+          onReselect={onReselect}
+          options={options}
+        />,
+      );
+      return { onChange, onReselect, ...view };
+    };
+
+    it('is called once on a click of the checked option, and onChange is not', () => {
+      const { onChange, onReselect, getByRole } = setup();
+      fireEvent.click(getByRole('radio', { name: 'Todas' }));
+      expect(onReselect).toHaveBeenCalledTimes(1);
+      expect(onReselect).toHaveBeenCalledWith('all');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('is not called for an unchecked option', () => {
+      const { onChange, onReselect, getByRole } = setup();
+      fireEvent.click(getByRole('radio', { name: 'Mis' }));
+      expect(onChange).toHaveBeenCalledWith('mine');
+      expect(onReselect).not.toHaveBeenCalled();
+    });
+
+    it('is called by Enter and Space on the checked option', async () => {
+      const { onReselect, getByRole } = setup();
+      getByRole('radio', { name: 'Todas' }).focus();
+      await userEvent.keyboard('{Enter}');
+      await userEvent.keyboard(' ');
+      expect(onReselect).toHaveBeenCalledTimes(2);
+    });
+
+    it('is never called by arrow keys, even when one option is enabled', () => {
+      const { onChange, onReselect, getByRole } = setup();
+      fireEvent.keyDown(getByRole('radio', { name: 'Todas' }), { key: 'ArrowRight' });
+      fireEvent.keyDown(getByRole('radio', { name: 'Mis' }), { key: 'ArrowRight' });
+      expect(onReselect).not.toHaveBeenCalled();
+      expect(onChange).toHaveBeenCalled();
+    });
+
+    it('is never called by a disabled option', () => {
+      const { onReselect, getByRole } = setup('off');
+      fireEvent.click(getByRole('radio', { name: 'Apagada' }));
+      expect(onReselect).not.toHaveBeenCalled();
+    });
   });
 });

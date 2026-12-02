@@ -5,12 +5,13 @@ import {
   type RefAttributes,
 } from 'react';
 import { EmptyState, Spinner } from './Feedback';
-import { TableRoot, densityClass, type TableRootProps } from './TablePrimitives';
+import { TableEmpty, TableRoot, densityClass, type TableRootProps } from './TablePrimitives';
 
 export {
   TableBody,
   TableCaption,
   TableCell,
+  TableEmpty,
   TableFooter,
   TableHead,
   TableHeader,
@@ -19,6 +20,7 @@ export {
   type TableCaptionProps,
   type TableCellAlignProps,
   type TableCellProps,
+  type TableEmptyProps,
   type TableFooterProps,
   type TableHeadProps,
   type TableHeaderProps,
@@ -203,14 +205,6 @@ export function DataTable<T>({
     return <div className={shell}>{error}</div>;
   }
 
-  if (!rows.length) {
-    return (
-      <div className={shell}>
-        {typeof empty === 'string' ? <EmptyState title={empty} /> : empty}
-      </div>
-    );
-  }
-
   const sticky = stickyFirstColumn ? ' pr-table--sticky-first' : '';
   const densityModifier = densityClass(density);
   const dense = densityModifier ? ` ${densityModifier}` : '';
@@ -262,6 +256,11 @@ export function DataTable<T>({
             </tr>
           </thead>
           <tbody>
+            {rows.length === 0 ? (
+              <TableEmpty colSpan={columns.length || 1}>
+                {typeof empty === 'string' ? <EmptyState title={empty} /> : empty}
+              </TableEmpty>
+            ) : null}
             {rows.map((row, i) => (
               <tr
                 key={getRowKey ? getRowKey(row, i) : i}

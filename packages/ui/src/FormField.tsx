@@ -9,6 +9,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { isPresent, joinIds } from './form-utils';
 
 type FormFieldControlProps = {
@@ -54,6 +55,11 @@ export interface FormFieldProps extends Omit<HTMLAttributes<HTMLDivElement>, 'ch
   hint?: ReactNode;
   /** Presence marks the control invalid and replaces `hint`. */
   error?: ReactNode;
+  /**
+   * Amber caution that does not block: the value is allowed. No `role="alert"` and no
+   * `aria-invalid`; the text is linked with `aria-describedby`. `error` wins when both are set.
+   */
+  warning?: ReactNode;
   required?: boolean;
   disabled?: boolean;
   fullWidth?: boolean;
@@ -66,6 +72,7 @@ export function FormField({
   label,
   hint,
   error,
+  warning,
   required = false,
   disabled = false,
   fullWidth = false,
@@ -82,7 +89,8 @@ export function FormField({
   const messageId = `${resolvedControlId}-message`;
   const hasLabel = isPresent(label);
   const hasError = isPresent(error);
-  const message = hasError ? error : hint;
+  const hasWarning = !hasError && isPresent(warning);
+  const message = hasError ? error : hasWarning ? warning : hint;
   const hasMessage = isPresent(message);
 
   const control = cloneElement(child, {
@@ -106,6 +114,7 @@ export function FormField({
         'pr-field',
         fullWidth ? 'pr-field--block' : null,
         hasError ? 'pr-field--invalid' : null,
+        hasWarning ? 'pr-field--warning' : null,
         resolvedDisabled ? 'pr-field--disabled' : null,
         className,
       ]
@@ -127,9 +136,10 @@ export function FormField({
       {hasMessage ? (
         <p
           id={messageId}
-          className={`pr-field__message${hasError ? ' pr-field__message--error' : ''}`}
+          className={`pr-field__message${hasError ? ' pr-field__message--error' : ''}${hasWarning ? ' pr-field__message--warning' : ''}`}
           role={hasError ? 'alert' : undefined}
         >
+          {hasWarning ? <TriangleAlert size={12} aria-hidden /> : null}
           {message}
         </p>
       ) : null}

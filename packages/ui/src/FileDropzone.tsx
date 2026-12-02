@@ -18,6 +18,15 @@ import { Label } from './FormField';
 /** `picker` also covers native input clears, including the owning form's reset. */
 export type FileDropzoneSelectionSource = 'picker' | 'drop';
 
+/**
+ * Why a file was not accepted. `type`: it does not match `accept`. `count`: its type is
+ * valid, but `multiple` is off and a file was already accepted.
+ */
+export interface FileDropzoneRejection {
+  file: File;
+  reason: 'type' | 'count';
+}
+
 export interface FileDropzoneProps
   extends Omit<
     InputHTMLAttributes<HTMLInputElement>,
@@ -27,6 +36,10 @@ export interface FileDropzoneProps
   description?: ReactNode;
   hint?: ReactNode;
   error?: ReactNode;
+  /**
+   * Text of the drop target. Defaults to «Elige un archivo o arrástralo aquí», or the
+   * plural form when `multiple` is set.
+   */
   browseLabel?: ReactNode;
   /**
    * External file candidates. The component applies `accept` and `multiple` before it
@@ -40,9 +53,14 @@ export interface FileDropzoneProps
   onFilesSelected: (files: File[], source: FileDropzoneSelectionSource) => void;
   /**
    * Receives picker or drop candidates rejected by `accept` or the single-file limit.
-   * Synchronizing `selectedFiles` does not call this callback.
+   * Synchronizing `selectedFiles` does not call this callback. The third argument gives
+   * the reason for each rejected file; a two-argument callback keeps working.
    */
-  onFilesRejected?: (files: File[], source: FileDropzoneSelectionSource) => void;
+  onFilesRejected?: (
+    files: File[],
+    source: FileDropzoneSelectionSource,
+    rejections: FileDropzoneRejection[],
+  ) => void;
   fullWidth?: boolean;
   containerClassName?: string;
 }
@@ -77,19 +95,24 @@ function normalizeFileSelection(
   files: readonly File[],
   accept: string | undefined,
   multiple: boolean,
-): { accepted: File[]; rejected: File[] } {
+): { accepted: File[]; rejected: File[]; rejections: FileDropzoneRejection[] } {
   const accepted: File[] = [];
   const rejected: File[] = [];
+  const rejections: FileDropzoneRejection[] = [];
 
   for (const file of files) {
-    if (!matchesAccept(file, accept) || (!multiple && accepted.length > 0)) {
+    if (!matchesAccept(file, accept)) {
       rejected.push(file);
+      rejections.push({ file, reason: 'type' });
+    } else if (!multiple && accepted.length > 0) {
+      rejected.push(file);
+      rejections.push({ file, reason: 'count' });
     } else {
       accepted.push(file);
     }
   }
 
-  return { accepted, rejected };
+  return { accepted, rejected, rejections };
 }
 
 function formatFileSize(bytes: number): string {
@@ -154,7 +177,7 @@ export const FileDropzone = forwardRef<HTMLInputElement, FileDropzoneProps>(
       description,
       hint,
       error,
-      browseLabel = 'Choose a file or drag it here',
+      browseLabel,
       selectedFiles,
       onFilesSelected,
       onFilesRejected,
@@ -275,7 +298,11 @@ export const FileDropzone = forwardRef<HTMLInputElement, FileDropzoneProps>(
       (files: File[], source: FileDropzoneSelectionSource) => {
         if (disabled) return;
 
-        const { accepted, rejected } = normalizeFileSelection(files, accept, multiple);
+        const { accepted, rejected, rejections } = normalizeFileSelection(
+          files,
+          accept,
+          multiple,
+        );
 
         const synced = inputRef.current ? syncNativeFiles(inputRef.current, accepted) : false;
         const nextAccepted = synced ? accepted : [];
@@ -290,7 +317,7 @@ export const FileDropzone = forwardRef<HTMLInputElement, FileDropzoneProps>(
           showControlledFiles(nextAccepted);
         }
         onFilesSelected(nextAccepted, source);
-        if (rejected.length > 0) onFilesRejected?.(rejected, source);
+        if (rejected.length > 0) onFilesRejected?.(rejected, source, rejections);
       },
       [
         accept,
@@ -404,7 +431,12 @@ export const FileDropzone = forwardRef<HTMLInputElement, FileDropzoneProps>(
             <span className="pr-file-dropzone__icon">
               <Upload size={22} strokeWidth={1.8} aria-hidden="true" />
             </span>
-            <span className="pr-file-dropzone__browse">{browseLabel}</span>
+            <span className="pr-file-dropzone__browse">
+              {browseLabel ??
+                (multiple
+                  ? 'Elige archivos o arrástralos aquí'
+                  : 'Elige un archivo o arrástralo aquí')}
+            </span>
             {hasDescription ? (
               <span id={descriptionId} className="pr-file-dropzone__description">
                 {description}

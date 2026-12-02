@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { Loader2, type LucideIcon } from 'lucide-react';
 import { Slot } from './Slot';
+import { withIconDefaults } from './iconElement';
 
 export type ButtonVariant =
   | 'primary'
@@ -38,6 +39,17 @@ export interface ButtonProps
   icon?: ButtonIcon;
   iconPosition?: 'left' | 'right';
   fullWidth?: boolean;
+  /**
+   * Tone of an `outline` or `ghost` button: red or green text, and a matching
+   * border on `outline`. Other variants ignore it (`danger` and `success` are
+   * already filled). The label must carry the meaning; color is extra.
+   */
+  tone?: 'neutral' | 'danger' | 'success';
+  /**
+   * Where the content sits when the button is wider than its content.
+   * `start` is for a full-width button used as a list row.
+   */
+  align?: 'center' | 'start';
   /** Disables the tactile press scale when motion would be distracting. */
   static?: boolean;
   /**
@@ -66,6 +78,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     icon: Icon,
     iconPosition = 'left',
     fullWidth = false,
+    tone = 'neutral',
+    align = 'center',
     static: isStatic = false,
     asChild = false,
     disabled,
@@ -79,6 +93,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     'pr-btn',
     `pr-btn--${variant}`,
     `pr-btn--${size}`,
+    tone !== 'neutral' && (variant === 'outline' || variant === 'ghost')
+      ? `pr-btn--tone-${tone}`
+      : null,
+    align === 'start' ? 'pr-btn--align-start' : null,
     fullWidth ? 'pr-btn--block' : null,
     isStatic ? 'pr-btn--static' : null,
     className,
@@ -87,12 +105,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     .join(' ');
 
   const iconSize = size === 'xs' ? 14 : 16;
-  // An already-rendered element is used as given — it carries the caller's own
-  // sizing. A component gets sized to match the button.
+  // A component gets sized to match the button. An element gets the same size
+  // unless it sets its own `size`; an app size class still wins over the SVG
+  // width and height attributes. A raw `<svg>` is used as given.
   const renderedIcon = !Icon
     ? null
     : isValidElement(Icon)
-      ? Icon
+      ? withIconDefaults(Icon, { size: iconSize, 'aria-hidden': true })
       : (() => {
           const IconComponent = Icon as LucideIcon;
           return <IconComponent size={iconSize} aria-hidden />;

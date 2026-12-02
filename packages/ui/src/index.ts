@@ -106,6 +106,7 @@ export { Input, type InputProps, type InputSize } from './Input';
 export {
   FileDropzone,
   type FileDropzoneProps,
+  type FileDropzoneRejection,
   type FileDropzoneSelectionSource,
 } from './FileDropzone';
 export {
@@ -222,6 +223,7 @@ export {
   TableBody,
   TableCaption,
   TableCell,
+  TableEmpty,
   TableFooter,
   TableHead,
   TableHeader,
@@ -233,6 +235,7 @@ export {
   type TableCellAlignProps,
   type TableCellProps,
   type TableColumn,
+  type TableEmptyProps,
   type TableDensity,
   type TableFooterProps,
   type TableHeadProps,

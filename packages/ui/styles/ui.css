@@ -72,6 +72,11 @@
   width: 100%;
 }
 
+.pr-btn--align-start {
+  justify-content: flex-start;
+  text-align: start;
+}
+
 .pr-btn__spinner {
   animation: pr-btn-spin 900ms linear infinite;
 }
@@ -182,6 +187,33 @@
 .pr-btn--ghost:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--pr-surface);
   color: var(--pr-fg);
+}
+
+/* Tone for outline and ghost. Text uses the tone ink (the token mixed toward the
+   foreground, 4.5:1 on the surface); the outline border uses the plain token. */
+.pr-btn--outline.pr-btn--tone-danger {
+  color: color-mix(in srgb, var(--pr-danger) 75%, var(--pr-fg));
+  border-color: var(--pr-danger);
+}
+.pr-btn--outline.pr-btn--tone-success {
+  color: color-mix(in srgb, var(--pr-success) 75%, var(--pr-fg));
+  border-color: var(--pr-success);
+}
+.pr-btn--ghost.pr-btn--tone-danger {
+  color: color-mix(in srgb, var(--pr-danger) 75%, var(--pr-fg));
+}
+.pr-btn--ghost.pr-btn--tone-success {
+  color: color-mix(in srgb, var(--pr-success) 75%, var(--pr-fg));
+}
+.pr-btn--outline.pr-btn--tone-danger:hover:not(:disabled):not([aria-disabled='true']),
+.pr-btn--ghost.pr-btn--tone-danger:hover:not(:disabled):not([aria-disabled='true']) {
+  background: color-mix(in srgb, var(--pr-danger) 10%, transparent);
+  color: color-mix(in srgb, var(--pr-danger) 75%, var(--pr-fg));
+}
+.pr-btn--outline.pr-btn--tone-success:hover:not(:disabled):not([aria-disabled='true']),
+.pr-btn--ghost.pr-btn--tone-success:hover:not(:disabled):not([aria-disabled='true']) {
+  background: color-mix(in srgb, var(--pr-success) 10%, transparent);
+  color: color-mix(in srgb, var(--pr-success) 75%, var(--pr-fg));
 }
 
 /* A button that reads as a link: no fill and no padding of its own, underlined on
@@ -707,6 +739,7 @@
 .pr-input[aria-invalid='true'] { border-color: var(--pr-danger); }
 
 .pr-field--invalid .pr-field__control { border-color: var(--pr-danger); }
+.pr-field--warning .pr-field__control { border-color: var(--pr-warning); }
 .pr-field--disabled .pr-field__control { opacity: 0.6; }
 
 .pr-field__input {
@@ -726,6 +759,17 @@
 }
 .pr-field__input::placeholder { color: var(--pr-fg-faint); }
 .pr-field__input:disabled { cursor: not-allowed; }
+
+/* Read-only: tinted, full-opacity text, still focusable (not the .6 disabled look). */
+.pr-input--readonly {
+  background: color-mix(in srgb, var(--pr-border) 40%, var(--pr-surface));
+  cursor: default;
+}
+.pr-field__control--readonly {
+  background: color-mix(in srgb, var(--pr-border) 40%, var(--pr-surface));
+  cursor: default;
+}
+.pr-field__control--readonly .pr-field__input { cursor: default; }
 
 /* ───────────────────── File Dropzone ───────────────────── */
 
@@ -902,6 +946,7 @@
   box-shadow: var(--pr-focus-ring);
 }
 .pr-field--invalid .pr-select__control { border-color: var(--pr-danger); }
+.pr-field--warning .pr-select__control { border-color: var(--pr-warning); }
 .pr-select--disabled .pr-select__control { opacity: 0.6; }
 
 .pr-select__input {
@@ -1312,6 +1357,36 @@
 
 .pr-field__message { margin: 0; font-size: 12px; color: var(--pr-fg-muted); }
 .pr-field__message--error { color: var(--pr-danger); }
+.pr-field__message--warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: color-mix(in srgb, var(--pr-warning) 75%, var(--pr-fg));
+}
+.pr-field__message--warning svg { flex-shrink: 0; }
+
+/* Affix box: the unit sits in a tinted box that touches the control border. The negative
+   margin equals the control padding per size. */
+.pr-field__control--affix-box { overflow: hidden; }
+.pr-field__control--affix-box .pr-field__affix {
+  align-self: stretch;
+  padding: 0 10px;
+  background: color-mix(in srgb, var(--pr-border) 50%, var(--pr-surface));
+  color: var(--pr-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pr-field__control--affix-box .pr-field__affix:first-child {
+  margin-inline-start: -12px;
+  border-inline-end: 1px solid var(--pr-border);
+}
+.pr-field__control--affix-box .pr-field__affix:last-child {
+  margin-inline-end: -12px;
+  border-inline-start: 1px solid var(--pr-border);
+}
+.pr-field__control--affix-box.pr-field__control--sm .pr-field__affix:first-child { margin-inline-start: -10px; }
+.pr-field__control--affix-box.pr-field__control--sm .pr-field__affix:last-child { margin-inline-end: -10px; }
+.pr-field__control--affix-box.pr-field__control--lg .pr-field__affix:first-child { margin-inline-start: -14px; }
+.pr-field__control--affix-box.pr-field__control--lg .pr-field__affix:last-child { margin-inline-end: -14px; }
 
 /* ─────────────────────── Textarea ─────────────────────── */
 
@@ -1336,6 +1411,7 @@
 .pr-textarea--md { min-height: 104px; }
 .pr-textarea--lg { min-height: 132px; }
 .pr-textarea--block { width: 100%; }
+.pr-textarea--resize-none { resize: none; }
 .pr-textarea::placeholder { color: var(--pr-fg-faint); }
 .pr-textarea:focus-visible {
   border-color: var(--pr-accent-strong);
@@ -1345,6 +1421,11 @@
 }
 .pr-textarea:disabled { cursor: not-allowed; opacity: 0.6; }
 .pr-textarea[aria-invalid='true'] { border-color: var(--pr-danger); }
+.pr-field--warning .pr-textarea { border-color: var(--pr-warning); }
+.pr-textarea--readonly {
+  background: color-mix(in srgb, var(--pr-border) 40%, var(--pr-surface));
+  cursor: default;
+}
 
 /* ─────────────────── Selection controls ─────────────────── */
 
@@ -2491,6 +2572,10 @@
 .pr-table__row--clickable[aria-disabled='true'] {
   cursor: not-allowed;
   opacity: 0.55;
+}
+/* The empty state fills the cell itself; it carries its own padding. */
+.pr-table__empty {
+  padding: 0;
 }
 .pr-table__cell--start { text-align: left; }
 .pr-table__cell--center { text-align: center; }
@@ -4227,7 +4312,8 @@ button.pr-stat-tile.pr-stat-tile--active:focus-visible {
   background: var(--pr-surface);
   border-color: var(--pr-border);
   color: var(--pr-fg);
-  box-shadow: var(--pr-shadow-xs);
+  font-weight: 600;
+  box-shadow: var(--pr-shadow-xs), inset 0 0 0 1px var(--pr-border-strong);
 }
 .pr-segmented__option:focus-visible {
   z-index: 1;

@@ -3,10 +3,12 @@ import {
   type HTMLAttributes,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
   type TableHTMLAttributes,
   type TdHTMLAttributes,
   type ThHTMLAttributes,
 } from 'react';
+import { EmptyState } from './Feedback';
 import type { TableDensity } from './Table';
 
 /** @internal The table modifier class for a density; `default` has none. */
@@ -38,6 +40,14 @@ export interface TableRootProps extends TableHTMLAttributes<HTMLTableElement> {
    * body loses that width. One table cannot drift from itself.
    */
   maxHeight?: number | string;
+  /**
+   * Pins the header row to the nearest scroll ancestor. Defaults to `true` when
+   * `maxHeight` is set, `false` otherwise. Set it with `overflow={false}` when the
+   * app owns the scroll box. With `overflow` on and no `maxHeight` the wrapper clips
+   * vertically (`overflow-y: hidden`), so sticky does nothing: use `overflow={false}`
+   * inside your scroll box, or `maxHeight`.
+   */
+  stickyHeader?: boolean;
   /** Drops the surrounding surface, for a table already inside a Card or a `TableFrame`. */
   bare?: boolean;
 }
@@ -51,6 +61,7 @@ export const TableRoot = forwardRef<HTMLTableElement, TableRootProps>(function T
     density = 'default',
     stickyFirstColumn = false,
     maxHeight,
+    stickyHeader = maxHeight !== undefined,
     bare = false,
     className,
     children,
@@ -70,7 +81,7 @@ export const TableRoot = forwardRef<HTMLTableElement, TableRootProps>(function T
         'pr-table--compound',
         densityClass(density),
         stickyFirstColumn && 'pr-table--sticky-first',
-        maxHeight !== undefined && 'pr-table--sticky-header',
+        stickyHeader && 'pr-table--sticky-header',
         className,
       )}
     >
@@ -287,3 +298,31 @@ export const TableCaption = forwardRef<HTMLTableCaptionElement, TableCaptionProp
     );
   },
 );
+
+export interface TableEmptyProps
+  extends Omit<TdHTMLAttributes<HTMLTableCellElement>, 'colSpan' | 'children'> {
+  /** Number of columns to span, so the empty state sits under all the headers. */
+  colSpan: number;
+  /** Defaults to `<EmptyState title="Sin datos" />`. */
+  children?: ReactNode;
+}
+
+/** One row that spans the table, for a table that keeps its headers when it has no rows. */
+export const TableEmpty = forwardRef<HTMLTableCellElement, TableEmptyProps>(function TableEmpty(
+  { colSpan, children, className, ...props },
+  ref,
+) {
+  return (
+    <tr className="pr-table__empty-row">
+      <td
+        {...props}
+        ref={ref}
+        colSpan={colSpan}
+        data-slot="table-empty"
+        className={classes('pr-table__td', 'pr-table__empty', className)}
+      >
+        {children ?? <EmptyState title="Sin datos" />}
+      </td>
+    </tr>
+  );
+});

@@ -61,7 +61,9 @@ describe('FileDropzone', () => {
     });
 
     expect(onFilesSelected).toHaveBeenCalledWith([], 'picker');
-    expect(onFilesRejected).toHaveBeenCalledWith([notes], 'picker');
+    expect(onFilesRejected).toHaveBeenCalledWith([notes], 'picker', [
+      { file: notes, reason: 'type' },
+    ]);
     expect(screen.queryByText('rutas.csv')).toBeNull();
     expect(screen.queryByText('notas.txt')).toBeNull();
     expect(dropzone().getAttribute('data-state')).toBe('empty');
@@ -106,7 +108,10 @@ describe('FileDropzone', () => {
     });
 
     expect(onFilesSelected).toHaveBeenCalledWith([], 'drop');
-    expect(onFilesRejected).toHaveBeenCalledWith([second, image], 'drop');
+    expect(onFilesRejected).toHaveBeenCalledWith([second, image], 'drop', [
+      { file: second, reason: 'count' },
+      { file: image, reason: 'type' },
+    ]);
     expect(screen.queryByText('primero.csv')).toBeNull();
     expect(dropzone().getAttribute('data-state')).toBe('empty');
   });
@@ -175,5 +180,54 @@ describe('FileDropzone', () => {
     });
     expect(onFilesSelected).not.toHaveBeenCalled();
     expect(dropzone().getAttribute('data-state')).toBe('disabled');
+  });
+
+  it('tells a wrong type from an extra file when multiple is off', () => {
+    const onFilesRejected = vi.fn();
+    const bad = file('bad.pdf', 'application/pdf');
+    const a = file('a.csv', 'text/csv');
+    const b = file('b.csv', 'text/csv');
+
+    render(
+      <FileDropzone
+        label="Archivo"
+        accept=".csv"
+        onFilesSelected={() => undefined}
+        onFilesRejected={onFilesRejected}
+      />,
+    );
+
+    fireEvent.drop(dropzone(), { dataTransfer: { files: [bad, a, b], types: ['Files'] } });
+
+    expect(onFilesRejected).toHaveBeenCalledWith([bad, b], 'drop', [
+      { file: bad, reason: 'type' },
+      { file: b, reason: 'count' },
+    ]);
+  });
+
+  it('keeps a two-argument onFilesRejected callback working', () => {
+    const seen: unknown[] = [];
+    const notes = file('notas.txt', 'text/plain');
+    render(
+      <FileDropzone
+        label="Archivo"
+        accept=".csv"
+        onFilesSelected={() => undefined}
+        onFilesRejected={(files, source) => seen.push(files, source)}
+      />,
+    );
+    fireEvent.drop(dropzone(), { dataTransfer: { files: [notes], types: ['Files'] } });
+    expect(seen).toEqual([[notes], 'drop']);
+  });
+
+  it('speaks Spanish by default, in the singular and the plural', () => {
+    const { rerender } = render(<FileDropzone label="Archivo" onFilesSelected={() => undefined} />);
+    expect(screen.getByText('Elige un archivo o arrástralo aquí')).toBeTruthy();
+    rerender(<FileDropzone label="Archivo" multiple onFilesSelected={() => undefined} />);
+    expect(screen.getByText('Elige archivos o arrástralos aquí')).toBeTruthy();
+    rerender(
+      <FileDropzone label="Archivo" browseLabel="Otro texto" onFilesSelected={() => undefined} />,
+    );
+    expect(screen.getByText('Otro texto')).toBeTruthy();
   });
 });

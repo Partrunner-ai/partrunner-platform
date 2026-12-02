@@ -25,6 +25,12 @@ interface SegmentedControlBaseProps<T extends string> {
   /** The checked option, or `null` when none is. */
   value: T | null;
   onChange: (value: T) => void;
+  /**
+   * Called when the checked option is clicked, or activated with Enter or
+   * Space. Use it to clear a filter. Arrow keys never call it, and `onChange`
+   * is still not called for the checked option.
+   */
+  onReselect?: (value: T) => void;
   options: ReadonlyArray<SegmentedOption<T>>;
   /**
    * Option height 40px (`md`) or 44px (`lg`). `compact` is a 32px option on a
@@ -49,11 +55,12 @@ export type SegmentedControlProps<T extends string> = SegmentedControlBaseProps<
  *
  * Radio semantics: one `radiogroup`, `radio` buttons, roving focus with the
  * arrow keys (wrapping, skipping disabled options), Home and End. A click or
- * key on the checked option calls nothing.
+ * key on the checked option does not call `onChange`; `onReselect` gets it.
  */
 export function SegmentedControl<T extends string>({
   value,
   onChange,
+  onReselect,
   options,
   size = 'md',
   fullWidth = false,
@@ -146,7 +153,11 @@ export function SegmentedControl<T extends string>({
                 : 'pr-segmented__option'
             }
             onClick={() => {
-              if (!option.disabled) select(option);
+              if (option.disabled) return;
+              if (option.value === value) {
+                refs.current.get(option.value)?.focus();
+                onReselect?.(option.value);
+              } else select(option);
             }}
             onKeyDown={(event) => onKeyDown(event, option)}
           >

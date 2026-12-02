@@ -20,6 +20,8 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
   hint?: ReactNode;
   /** Presence marks the field invalid; the text replaces `hint`. */
   error?: ReactNode;
+  /** Amber caution, not an error: no alert role, no `aria-invalid`. `error` wins. */
+  warning?: ReactNode;
   selectSize?: SelectSize;
   fullWidth?: boolean;
   containerClassName?: string;
@@ -28,7 +30,7 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
 
 type SelectControlProps = Omit<
   SelectProps,
-  'label' | 'hint' | 'error' | 'fullWidth' | 'containerClassName'
+  'label' | 'hint' | 'error' | 'warning' | 'fullWidth' | 'containerClassName'
 >;
 
 const SelectControl = forwardRef<HTMLSelectElement, SelectControlProps>(function SelectControl(
@@ -93,6 +95,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     label,
     hint,
     error,
+    warning,
     selectSize = 'md',
     fullWidth = false,
     containerClassName,
@@ -109,7 +112,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
 ) {
   const generatedId = useId();
   const selectId = id ?? generatedId;
-  const message = error ?? hint;
+  const message = error ?? warning ?? hint;
 
   const control = (
     <SelectControl
@@ -154,6 +157,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
       label={label}
       hint={hint}
       error={error}
+      warning={warning}
       required={required}
       disabled={disabled}
       fullWidth={fullWidth}
