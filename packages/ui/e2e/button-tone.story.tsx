@@ -33,7 +33,8 @@ export function ButtonTone({ dark = false }: { dark?: boolean }) {
         <Button icon={<Plus className="h-5 w-5" />}>Clase h w</Button>
         <Button icon={<Plus size={20} />}>Prop size</Button>
         <Button size="xs" icon={<Plus />}>XS</Button>
-        <Button icon={<Plus className="icon-20" />}>Clase propia</Button>
+        {/* An app rule of equal specificity that loads after the package stylesheet. */}
+        <Button icon={<Plus className="icon-20" />}>Clase propia (carga después)</Button>
         <Button>
           <Plus /> Hijo
         </Button>

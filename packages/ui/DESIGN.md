@@ -390,14 +390,17 @@ Do not store class names in a map.
 - `Button align="start"` puts the content at the start edge. Use it with `fullWidth` for a button
   that works as a list row.
 - `Button icon={<Plus />}` (an element) is rendered as given inside a `display: contents` slot
-  (`.pr-btn__icon`). CSS sizes it to 16px (14px on `xs`) only when it is a bare 24x24 SVG with no
-  size class. Only the `icon` prop gets this: an SVG passed as children, an `asChild` link or a Toast
-  action keeps its own size. The rule has specificity (0,1,0), so an app rule that sizes the icon (a
-  CSS module, a plain class, a parent selector) wins. Working ways to size it: the `size` prop,
-  `size-*`, or `w-*` with `h-*`. A breakpoint-only class such as `md:size-5` turns the default off at
-  every width. With Tailwind v4 (layered utilities), a custom unlayered size class still wins, but a
-  layered utility that the class test does not match loses to the unlayered default. An explicit
-  `size={24}` looks like the default: use `className="size-6"` for 24px.
+  (`span.pr-btn__icon`). CSS sizes it to 16px (14px on `xs`) only when it is a bare 24x24 SVG with no
+  size class. This also holds with `asChild` (`<Button asChild icon={<Plus />}>` gets the slot and the
+  default). Only the `icon` prop gets this: SVG children are not touched, also inside `asChild`, and a
+  Toast action keeps its own size. The rule has specificity (0,1,0): an app rule that sizes the icon
+  wins when it has higher specificity, or equal specificity and loads after `ui.css`. Working ways to
+  size it: the `size` prop, `size-*`, or `w-*` with `h-*`. A breakpoint-only class such as `md:size-5`
+  turns the default off at every width. With Tailwind v4 (layered utilities), a layered utility that
+  the class test does not match loses to the unlayered default. An explicit `size={24}` looks like the
+  default: use `className="size-6"` for 24px. Because of the slot, a direct-child selector
+  (`[&>svg]:…`, `.pr-btn > svg`, a test query `button > svg`) no longer matches an element icon: use
+  a descendant selector (`[&_svg]`).
 - `SegmentedControl onReselect` runs when the person clicks the checked option (or presses Enter or
   Space on it). Use it to clear a filter. `onChange` still fires only when the value changes.
 - `SegmentedControl size="compact"` is the small size. Use it for a toolbar or a dense filter row.

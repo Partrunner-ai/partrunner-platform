@@ -373,8 +373,9 @@
 /* Default size of an element icon (`icon={<Plus />}`). Button wraps only that prop
    in a `display: contents` slot, so children SVGs, asChild links and Toast actions
    keep their own size. The rule is a bare SVG at the lucide default 24px with no
-   size class. `:where()` keeps specificity at (0,1,0), so any app rule that sizes
-   the icon (CSS module, plain class, parent selector) wins. An explicit size={24}
+   size class. `:where()` keeps specificity at (0,1,0): an app rule that sizes
+   the icon wins when it has higher specificity, or equal specificity and loads
+   after this file. An explicit size={24}
    looks like the default: use className="size-6" for 24px. */
 .pr-btn {
   --pr-btn-icon-size: 16px;

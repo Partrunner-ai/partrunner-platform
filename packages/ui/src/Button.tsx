@@ -108,8 +108,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     .join(' ');
 
   const iconSize = size === 'xs' ? 14 : 16;
-  // A component gets sized to match the button. An element is rendered exactly
-  // as given; the default size of a bare lucide SVG comes from CSS (`.pr-btn > svg`).
+  // A component gets sized to match the button. An element is rendered as given
+  // inside the `.pr-btn__icon` slot; the default size of a bare 24x24 SVG comes
+  // from CSS on that slot.
   const renderedIcon = !Icon
     ? null
     : isValidElement(Icon)
