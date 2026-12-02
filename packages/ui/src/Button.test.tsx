@@ -8,6 +8,7 @@ import { Spinner } from './Feedback';
 import { IconTile } from './IconTile';
 import { Badge } from './Badge';
 import { Avatar } from './Avatar';
+import { StatusDot } from './StatusDot';
 
 describe('Button', () => {
   it('renders a real button by default', async () => {
@@ -219,11 +220,29 @@ describe('the link variant', () => {
   describe('element icons', () => {
     const svgOf = () => screen.getByRole('button').querySelector('svg')!;
 
-    it('sizes an element icon like a component icon', () => {
+    it('renders a lucide element exactly as given, with no size prop added', () => {
       render(<Button icon={<Plus />}>Nuevo</Button>);
-      expect(svgOf().getAttribute('width')).toBe('16');
-      expect(svgOf().getAttribute('height')).toBe('16');
-      expect(svgOf().getAttribute('aria-hidden')).toBe('true');
+      // Lucide default; the 16px comes from CSS, not from a cloned prop.
+      expect(svgOf().getAttribute('width')).toBe('24');
+      expect(svgOf().getAttribute('height')).toBe('24');
+    });
+
+    it('adds no props to an app wrapper component', () => {
+      const received: Record<string, unknown>[] = [];
+      function AppIcon(props: Record<string, unknown>) {
+        received.push(props);
+        return <span data-testid="app-icon" />;
+      }
+      render(<Button icon={<AppIcon tone="x" />}>Nuevo</Button>);
+      expect(received[0]).toEqual({ tone: 'x' });
+    });
+
+    it('adds no props to a StatusDot', () => {
+      const outside = render(<StatusDot tone="success" data-testid="d" />);
+      const html = outside.getByTestId('d').outerHTML;
+      outside.unmount();
+      render(<Button icon={<StatusDot tone="success" data-testid="d" />}>Nuevo</Button>);
+      expect(screen.getByTestId('d').outerHTML).toBe(html);
     });
 
     it('keeps a plain element icon out of the accessibility tree', () => {
@@ -269,11 +288,6 @@ describe('the link variant', () => {
       expect(screen.getByTestId('b').outerHTML).toBe(b);
       expect(screen.getByTestId('a').outerHTML).toBe(a);
       expect(t).not.toContain('--16');
-    });
-
-    it('uses 14px on xs', () => {
-      render(<Button size="xs" icon={<Plus />}>Nuevo</Button>);
-      expect(svgOf().getAttribute('width')).toBe('14');
     });
 
     it('keeps an explicit size prop on the element', () => {

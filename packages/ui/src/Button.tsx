@@ -8,12 +8,6 @@ import {
 } from 'react';
 import { Loader2, type LucideIcon } from 'lucide-react';
 import { Slot } from './Slot';
-import { Avatar } from './Avatar';
-import { Badge } from './Badge';
-import { Spinner } from './Feedback';
-import { IconTile } from './IconTile';
-import { StatusDot } from './StatusDot';
-import { withIconDefaults } from './iconElement';
 
 export type ButtonVariant =
   | 'primary'
@@ -30,15 +24,10 @@ export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon';
 /**
  * Either a lucide component, which we size for you, or an already-rendered node.
  *
- * Both forms are useful: pass a component for package-owned sizing or a
- * rendered element when the caller owns its exact treatment.
+ * A component gets `size` 16 (14 on xs). An element is rendered exactly as given;
+ * only CSS sizes a bare lucide SVG at its default 24px, so an explicit `size={24}`
+ * looks like the default: pass `className="size-6"` for 24px.
  */
-/**
- * Package components whose `size` is a named scale (`sm | md | lg`), not pixels.
- * The default icon size must never reach them: a pixel value is not on their scale.
- */
-const OWN_SIZE_SCALE = new Set<unknown>([Spinner, IconTile, Badge, Avatar, StatusDot]);
-
 export type ButtonIcon = LucideIcon | ReactElement;
 
 export interface ButtonProps
@@ -116,19 +105,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     .join(' ');
 
   const iconSize = size === 'xs' ? 14 : 16;
-  // A component gets sized to match the button. An element gets the same size
-  // unless it sets its own `size`; an app size class still wins over the SVG
-  // width and height attributes. A raw `<svg>` is used as given.
+  // A component gets sized to match the button. An element is rendered exactly
+  // as given; the default size of a bare lucide SVG comes from CSS (`.pr-btn > svg`).
   const renderedIcon = !Icon
     ? null
     : isValidElement(Icon)
-      ? withIconDefaults(
-          Icon,
-          // Button adds no aria prop, as in 2.10.0. Lucide itself hides an icon
-          // with no accessible name (recent versions), and an icon with an
-          // `aria-label` keeps its name.
-          OWN_SIZE_SCALE.has(Icon.type) ? {} : { size: iconSize },
-        )
+      ? Icon
       : (() => {
           const IconComponent = Icon as LucideIcon;
           return <IconComponent size={iconSize} aria-hidden />;

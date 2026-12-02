@@ -389,8 +389,9 @@ Do not store class names in a map.
   carries the tone. The label says the action; colour is extra.
 - `Button align="start"` puts the content at the start edge. Use it with `fullWidth` for a button
   that works as a list row.
-- `Button icon={<Plus />}` (an element) gets the same 16px size as a component icon (14px on
-  `xs`). An explicit `size` on the element, or an app size class such as `size-5`, still wins.
+- `Button icon={<Plus />}` (an element) is rendered exactly as given. CSS sizes a bare lucide SVG
+  (24px, no size class) to 16px (14px on `xs`). `<Plus size={20} />` or a `size-5` / `h-5 w-5` class
+  keeps its own size. Limit: an explicit `size={24}` looks like the default, so use `className="size-6"`.
 - `SegmentedControl onReselect` runs when the person clicks the checked option (or presses Enter or
   Space on it). Use it to clear a filter. `onChange` still fires only when the value changes.
 - `SegmentedControl size="compact"` is the small size. Use it for a toolbar or a dense filter row.

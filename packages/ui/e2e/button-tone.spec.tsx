@@ -49,19 +49,21 @@ for (const dark of [false, true]) {
     }
   });
 
-  test(`an app size class wins over the default element icon size (${mode})`, async ({ mount, page }) => {
+  test(`the default element icon size is 16px (14px on xs) and the app size wins (${mode})`, async ({ mount, page }) => {
     await mount(<ButtonTone dark={dark} />);
     const size = (name: string) =>
       page
         .getByRole('button', { name, exact: true })
         .locator('svg')
         .evaluate((node) => {
-          const rect = node.getBoundingClientRect();
-          return [Math.round(rect.width), Math.round(rect.height)];
+          const style = getComputedStyle(node);
+          return [parseFloat(style.width), parseFloat(style.height)];
         });
     expect(await size('Sin tamaño')).toEqual([16, 16]);
     expect(await size('Clase de la app')).toEqual([20, 20]);
     expect(await size('XS')).toEqual([14, 14]);
+    expect(await size('Clase h w')).toEqual([20, 20]);
+    expect(await size('Prop size')).toEqual([20, 20]);
   });
 }
 

@@ -854,7 +854,8 @@ describe('Button tone and alignment, and the SegmentedControl active mark', () =
 
   it('rings the checked md and lg option and keeps compact and brand as they are', () => {
     const checked = exactRule(".pr-segmented__option[aria-checked='true']");
-    expect(checked).toContain('font-weight: 600');
+    expect(css).toMatch(/\.pr-segmented__option \{[^}]*font-weight: 600;/);
+    expect(checked).not.toContain('font-weight');
     expect(checked).toContain('var(--pr-shadow-sm)');
     expect(checked).toContain(
       'inset 0 0 0 1px color-mix(in srgb, var(--pr-fg) 55%, transparent)',

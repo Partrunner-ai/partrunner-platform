@@ -125,6 +125,22 @@
   padding: 0;
 }
 
+/* Default size of an element icon (`icon={<Plus />}`): a bare SVG at the lucide
+   default 24px that sits directly in the button and that the app did not size
+   (no size prop, no size, w- or h- class). Elements are rendered as given, so
+   this is the only place the default lives. An explicit size={24} looks the same
+   as the default: use className="size-6" for 24px. */
+.pr-btn {
+  --pr-btn-icon-size: 16px;
+}
+.pr-btn--xs {
+  --pr-btn-icon-size: 14px;
+}
+.pr-btn > svg[width='24'][height='24']:not([class*='size-']):not([class*=' w-']):not([class*=' h-']):not([class*=':w-']):not([class*=':h-']) {
+  width: var(--pr-btn-icon-size);
+  height: var(--pr-btn-icon-size);
+}
+
 /* variants */
 /* The Crystal v2 CTA: the brand sweep with its own elevation. The flat accent
    stays underneath as the painted fallback for engines without the gradient. */
@@ -4336,7 +4352,6 @@ button.pr-stat-tile.pr-stat-tile--active:focus-visible {
   background: var(--pr-surface);
   border-color: var(--pr-border);
   color: var(--pr-fg);
-  font-weight: 600;
   /* The ring is the foreground colour at 55%, so the checked option stays clearly
      marked against the track in light and dark (the border token alone is 1.3:1). */
   box-shadow:

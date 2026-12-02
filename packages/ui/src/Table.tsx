@@ -100,7 +100,7 @@ export interface TableProps<T> {
   getRowAriaLabel?: (row: T) => string;
   /** Replaces the whole table with a skeleton of the same shape. */
   loading?: boolean;
-  /** Shown below the header row when `rows` is empty. A string becomes the title; `null` hides it. */
+  /** Shown below the header row when `rows` is empty. A string becomes the title; `null` or a boolean hides it. */
   empty?: ReactNode;
   /** Shown instead of the table, and takes precedence over `empty`. */
   error?: ReactNode;
@@ -210,8 +210,8 @@ export function DataTable<T>({
   const dense = densityModifier ? ` ${densityModifier}` : '';
 
   const isEmpty = rows.length === 0;
-  // `undefined` keeps the default; null and booleans (`cond && 'Sin datos'`) show nothing.
-  const showEmpty = empty === undefined || (empty !== null && typeof empty !== 'boolean');
+  // null and booleans (`cond && 'Sin datos'`) show nothing; the default parameter covers `undefined`.
+  const showEmpty = empty !== null && typeof empty !== 'boolean';
   const emptyNode = typeof empty === 'string' ? <EmptyState title={empty} /> : empty;
 
   return (

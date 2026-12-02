@@ -35,7 +35,7 @@ for (const mode of ['light', 'dark'] as const) {
     await scroll.evaluate((node) => {
       node.scrollLeft = 0;
     });
-    await page.keyboard.press('Tab');
+    await scroll.focus();
     await expect(scroll).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect.poll(() => scroll.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
@@ -49,5 +49,16 @@ for (const mode of ['light', 'dark'] as const) {
         animations: 'disabled',
       });
     }
+  });
+}
+
+for (const [name, maxHeight, width] of [
+  ['drops its top border under a sticky header', 240, '0px'],
+  ['keeps its top border without a sticky header', undefined, '1px'],
+] as const) {
+  test(`the empty block ${name}`, async ({ mount, page }) => {
+    await mount(<TableEmptyNarrowStory maxHeight={maxHeight} />);
+    const block = page.locator('.pr-table__empty-block');
+    await expect(block).toHaveCSS('border-top-width', width);
   });
 }

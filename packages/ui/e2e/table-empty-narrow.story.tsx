@@ -13,9 +13,11 @@ const columns = [
 export function TableEmptyNarrowStory({
   mode = 'light',
   stickyFirstColumn = false,
+  maxHeight,
 }: {
   mode?: 'light' | 'dark';
   stickyFirstColumn?: boolean;
+  maxHeight?: number;
 }) {
   return (
     <main
@@ -36,6 +38,7 @@ export function TableEmptyNarrowStory({
         rows={[]}
         empty="Sin rutas para este filtro"
         stickyFirstColumn={stickyFirstColumn}
+        maxHeight={maxHeight}
       />
     </main>
   );

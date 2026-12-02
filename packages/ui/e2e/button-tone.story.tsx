@@ -26,9 +26,12 @@ export function ButtonTone({ dark = false }: { dark?: boolean }) {
         <Button variant="ghost" tone="success">Activar</Button>
       </div>
       <Button variant="outline" fullWidth align="start">Alineado al inicio</Button>
-      <div style={{ display: 'flex', gap: 8 }}>
+      <style>{'.size-5,.h-5{width:20px;height:20px}'}</style>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <Button icon={<Plus />}>Sin tamaño</Button>
-        <Button icon={<Plus className="size-5" style={{ width: 20, height: 20 }} />}>Clase de la app</Button>
+        <Button icon={<Plus className="size-5" />}>Clase de la app</Button>
+        <Button icon={<Plus className="h-5 w-5" />}>Clase h w</Button>
+        <Button icon={<Plus size={20} />}>Prop size</Button>
         <Button size="xs" icon={<Plus />}>XS</Button>
       </div>
     </main>
