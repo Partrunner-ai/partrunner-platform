@@ -349,8 +349,9 @@ Do not store class names in a map.
   - `SegmentedControl size="compact"` has 32px options on a bordered 40px track, so it is as tall
     as the inputs in the same toolbar. The checked option is a black ink pill.
   - `StatTile variant="display"` sets the figure in Bebas Neue at 36px (40px from 640px up). A
-    toned display tile takes the `Card tone gradient` wash. Use one variant for all the tiles of
-    one `StatTileGrid`.
+    toned display tile takes the `Card tone gradient` wash. The display label stays on one line
+    and ends in an ellipsis, so the figures of a row stay aligned; put the full text in `hint`
+    when it must be read. Use one variant for all the tiles of one `StatTileGrid`.
 - `StatTile onSelect` makes the tile a real `<button>` with `aria-pressed={active}`; `active` adds
   a 2px accent ring. Use it for a tile that picks the list or view under it, next to a
   `SegmentedControl` that sets the same state. It works with both variants and every tone. The

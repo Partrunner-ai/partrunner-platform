@@ -3619,6 +3619,13 @@ button.pr-stepper__dot:focus-visible {
    regular weight, tabular. A toned display tile takes the Card gradient wash
    (surface into the tone background) with no border, the same recipe as
    `Card tone gradient`. The default variant keeps its flat wash. */
+/* The display label stays on one line and ends in an ellipsis, so a long label
+   does not push the figure down and the figures of one row stay aligned. */
+.pr-stat-tile--display .pr-stat-tile__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .pr-stat-tile--display .pr-stat-tile__value {
   margin-block-start: 12px;
   font-family: var(--pr-font-title, 'Bebas Neue', sans-serif);
