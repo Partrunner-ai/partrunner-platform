@@ -157,6 +157,51 @@ describe('SegmentedControl', () => {
     expect(onChange).toHaveBeenCalledWith('mine');
   });
 
+  it('passes an option title to its button', () => {
+    const { getByRole } = render(
+      <SegmentedControl
+        aria-label="Vista"
+        value="all"
+        onChange={() => {}}
+        options={[
+          { value: 'all', label: 'Todas', title: 'Todas las solicitudes' },
+          { value: 'mine', label: 'Mis' },
+        ]}
+      />,
+    );
+    expect(getByRole('radio', { name: 'Todas' }).getAttribute('title')).toBe('Todas las solicitudes');
+    expect(getByRole('radio', { name: 'Mis' }).hasAttribute('title')).toBe(false);
+  });
+
+  it('adds the brand class only to a checked brand option, in every size', () => {
+    for (const size of ['md', 'lg', 'compact'] as const) {
+      const options = [
+        { value: 'a', label: 'A' },
+        { value: 'b', label: 'B', brand: true },
+        { value: 'c', label: 'C', brand: true },
+      ];
+      const { getByRole, rerender, unmount } = render(
+        <SegmentedControl aria-label="Vista" size={size} value="a" onChange={() => {}} options={options} />,
+      );
+      // A brand option that is not checked keeps the default look.
+      expect(getByRole('radio', { name: 'B' }).className).toBe('pr-segmented__option');
+      expect(getByRole('radio', { name: 'A' }).className).toBe('pr-segmented__option');
+      rerender(
+        <SegmentedControl aria-label="Vista" size={size} value="b" onChange={() => {}} options={options} />,
+      );
+      expect(getByRole('radio', { name: 'B' }).className).toBe(
+        'pr-segmented__option pr-segmented__option--brand',
+      );
+      expect(getByRole('radio', { name: 'C' }).className).toBe('pr-segmented__option');
+      // A checked option without brand does not take it.
+      rerender(
+        <SegmentedControl aria-label="Vista" size={size} value="a" onChange={() => {}} options={options} />,
+      );
+      expect(getByRole('radio', { name: 'A' }).className).toBe('pr-segmented__option');
+      unmount();
+    }
+  });
+
   it('takes size, fullWidth, id and an aria-labelledby alternative', () => {
     const { getByRole } = render(
       <>

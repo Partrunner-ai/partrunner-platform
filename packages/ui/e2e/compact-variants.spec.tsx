@@ -30,6 +30,21 @@ test('the display StatTile sets its figure in Bebas Neue and keeps the default t
   expect(await rosePlain.evaluate((node) => getComputedStyle(node).backgroundImage)).toBe('none');
 });
 
+test('the display StatTile keeps a long label on one line', async ({ mount, page }) => {
+  await mount(<CompactVariants />);
+  const tiles = page.getByTestId('display-tiles').locator('.pr-stat-tile');
+  const label = tiles.first().locator('.pr-stat-tile__label');
+  await expect(label).toHaveCSS('white-space', 'nowrap');
+  await expect(label).toHaveCSS('text-overflow', 'ellipsis');
+  expect(await label.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+
+  // The long label does not push its figure below the figures of the other tiles.
+  const tops = await tiles.locator('.pr-stat-tile__value').evaluateAll((nodes) =>
+    nodes.map((node) => Math.round(node.getBoundingClientRect().top)),
+  );
+  expect(new Set(tops).size).toBe(1);
+});
+
 test('a compact chip is a 28px pill with a 40px hit area and a tone tint when active', async ({
   mount,
   page,

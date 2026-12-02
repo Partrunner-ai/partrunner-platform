@@ -18,7 +18,7 @@ export type StatTone =
  */
 export type StatTileVariant = 'default' | 'display';
 
-export interface StatTileProps extends HTMLAttributes<HTMLDivElement> {
+export interface StatTileProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onSelect'> {
   /** Small uppercase label above the value. */
   label: ReactNode;
   /** The metric itself. Rendered display-tracked and large. */
@@ -41,8 +41,21 @@ export interface StatTileProps extends HTMLAttributes<HTMLDivElement> {
    * percentage points.
    */
   trendUnit?: string;
-  /** Footer area for secondary metrics, right-aligned and truncated. */
+  /**
+   * Footer area for secondary metrics, right-aligned and truncated. It must
+   * not hold interactive elements when `onSelect` is set, because the tile is
+   * then a button.
+   */
   footer?: ReactNode;
+  /**
+   * Makes the tile a button (`<button type="button" aria-pressed>`) that calls
+   * this on click, for a tile that picks a view or a filter. Without it the
+   * tile stays a plain `div`. Replaces the DOM `select` event handler, which a
+   * tile never needed.
+   */
+  onSelect?: () => void;
+  /** With `onSelect`: the tile is the current choice. Sets `aria-pressed` and an accent ring. */
+  active?: boolean;
 }
 
 /**
@@ -85,7 +98,7 @@ export interface StatTileMarkupProps extends Omit<StatTileProps, 'icon'> {
  * @internal Not exported from the package entries.
  */
 export function renderStatTile(
-  { label, value, hint, icon, tone = 'neutral', variant = 'default', trendValue, trendUnit = '%', footer, className, ...rest }: StatTileMarkupProps,
+  { label, value, hint, icon, tone = 'neutral', variant = 'default', trendValue, trendUnit = '%', footer, onSelect, active = false, className, ...rest }: StatTileMarkupProps,
   ref?: Ref<HTMLDivElement>,
 ) {
   const showTrend = typeof trendValue === 'number' && Number.isFinite(trendValue);
@@ -93,29 +106,34 @@ export function renderStatTile(
   const TrendIcon = trendUp ? TrendingUp : TrendingDown;
   const iconNode = withIconDefaults(icon, { 'aria-hidden': true, strokeWidth: 2.25 });
 
-  return (
-    <div
-      ref={ref}
-      {...rest}
-      className={[
-        'pr-stat-tile',
-        `pr-stat-tile--${tone}`,
-        variant === 'display' ? 'pr-stat-tile--display' : null,
-        className,
-      ].filter(Boolean).join(' ')}
-    >
-      <div className="pr-stat-tile__body">
-        <div className="pr-stat-tile__main">
-          <p className="pr-stat-tile__label">{label}</p>
-          <p className="pr-stat-tile__value">{value}</p>
-          {hint != null ? <p className="pr-stat-tile__hint">{hint}</p> : null}
-        </div>
+  const interactive = typeof onSelect === 'function';
+  const rootClassName = [
+    'pr-stat-tile',
+    `pr-stat-tile--${tone}`,
+    variant === 'display' ? 'pr-stat-tile--display' : null,
+    interactive ? 'pr-stat-tile--button' : null,
+    interactive && active ? 'pr-stat-tile--active' : null,
+    className,
+  ].filter(Boolean).join(' ');
+
+  // A button may hold phrasing content only, so button mode uses spans.
+  const Block = interactive ? 'span' : 'div';
+  const Text = interactive ? 'span' : 'p';
+
+  const content = (
+    <>
+      <Block className="pr-stat-tile__body">
+        <Block className="pr-stat-tile__main">
+          <Text className="pr-stat-tile__label">{label}</Text>
+          <Text className="pr-stat-tile__value">{value}</Text>
+          {hint != null ? <Text className="pr-stat-tile__hint">{hint}</Text> : null}
+        </Block>
         {isValidElement(iconNode) ? (
-          <div className="pr-stat-tile__icon">{iconNode}</div>
+          <Block className="pr-stat-tile__icon">{iconNode}</Block>
         ) : null}
-      </div>
+      </Block>
       {showTrend || footer != null ? (
-        <div className="pr-stat-tile__meta">
+        <Block className="pr-stat-tile__meta">
           {showTrend ? (
             <span
               className={[
@@ -131,9 +149,36 @@ export function renderStatTile(
           ) : (
             <span />
           )}
-          {footer != null ? <div className="pr-stat-tile__footer">{footer}</div> : null}
-        </div>
+          {footer != null ? <Block className="pr-stat-tile__footer">{footer}</Block> : null}
+        </Block>
       ) : null}
+    </>
+  );
+
+  if (interactive) {
+    const { onClick, ...buttonRest } = rest as HTMLAttributes<HTMLButtonElement>;
+    // A real button for a tile that picks a view. The props and ref are the
+    // div's: both are `HTMLElement`s, and only the handler element generic differs.
+    return (
+      <button
+        ref={ref as Ref<HTMLButtonElement>}
+        {...buttonRest}
+        type="button"
+        aria-pressed={active}
+        onClick={(event) => {
+          onClick?.(event);
+          onSelect();
+        }}
+        className={rootClassName}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <div ref={ref} {...rest} className={rootClassName}>
+      {content}
     </div>
   );
 }

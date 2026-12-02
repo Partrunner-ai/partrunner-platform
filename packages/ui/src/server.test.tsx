@@ -161,6 +161,12 @@ describe('server entry: same markup as the main entry', () => {
     expect(fromServer).toContain('pr-stat-tile pr-stat-tile--rose pr-stat-tile--display');
   });
 
+  it('StatTile server entry has no button mode', () => {
+    const html = renderToStaticMarkup(<server.StatTile label="x" value={1} />);
+    expect(html).toBe(renderToStaticMarkup(<main.StatTile label="x" value={1} />));
+    expect(html.startsWith('<div')).toBe(true);
+  });
+
   it('StatTile keeps the props an icon element sets itself', () => {
     const { container } = render(<server.StatTile label="x" value={1} icon={<Truck strokeWidth={1.5} />} />);
     expect(container.querySelector('.pr-stat-tile__icon svg')!.getAttribute('stroke-width')).toBe('1.5');

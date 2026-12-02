@@ -1,6 +1,6 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { TrendingUp, Truck } from 'lucide-react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { StatTile } from './StatTile';
 
 describe('StatTile', () => {
@@ -110,5 +110,63 @@ describe('StatTile', () => {
       'pr-stat-tile pr-stat-tile--rose pr-stat-tile--display extra',
     );
     expect(container.querySelector('.pr-stat-tile__value')?.textContent).toBe('7');
+  });
+
+  it('stays a div without onSelect, with no button classes', () => {
+    const { container } = render(<StatTile label="x" value={1} active />);
+    const root = container.firstElementChild!;
+    expect(root.tagName).toBe('DIV');
+    expect(root.hasAttribute('aria-pressed')).toBe(false);
+    expect(root.className).toBe('pr-stat-tile pr-stat-tile--neutral');
+  });
+
+  it('renders a button with aria-pressed and calls onSelect on click', () => {
+    const onSelect = vi.fn();
+    const { getByRole } = render(
+      <StatTile label="Mías" value={3} tone="yellow" onSelect={onSelect} />,
+    );
+    const button = getByRole('button', { name: /Mías/ });
+    expect(button.tagName).toBe('BUTTON');
+    expect(button.getAttribute('type')).toBe('button');
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(button.className).toBe('pr-stat-tile pr-stat-tile--yellow pr-stat-tile--button');
+    fireEvent.click(button);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the active button and keeps both variants and every tone working', () => {
+    const tones = ['yellow', 'amber', 'blue', 'purple', 'green', 'rose', 'neutral'] as const;
+    for (const variant of ['default', 'display'] as const) {
+      for (const tone of tones) {
+        const { getByRole, unmount } = render(
+          <StatTile label="x" value={1} tone={tone} variant={variant} active onSelect={() => {}} />,
+        );
+        const button = getByRole('button');
+        expect(button.getAttribute('aria-pressed')).toBe('true');
+        expect(button.className).toContain(`pr-stat-tile--${tone}`);
+        expect(button.className).toContain('pr-stat-tile--active');
+        expect(button.className.includes('pr-stat-tile--display')).toBe(variant === 'display');
+        unmount();
+      }
+    }
+  });
+
+  it('keeps an onClick the caller passes next to onSelect', () => {
+    const onClick = vi.fn();
+    const onSelect = vi.fn();
+    const { getByRole } = render(<StatTile label="x" value={1} onClick={onClick} onSelect={onSelect} />);
+    fireEvent.click(getByRole('button'));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds no div or p inside the button, so the markup is valid', () => {
+    const { getByRole } = render(
+      <StatTile label="x" value={1} hint="h" icon={Truck} trendValue={2} footer="f" onSelect={() => {}} />,
+    );
+    const button = getByRole('button');
+    expect(button.querySelector('div, p')).toBeNull();
+    expect(button.querySelector('span.pr-stat-tile__label')).not.toBeNull();
+    expect(button.querySelector('span.pr-stat-tile__footer')).not.toBeNull();
   });
 });

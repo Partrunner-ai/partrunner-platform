@@ -42,7 +42,7 @@ export function CompactVariants({ dark = false }: { dark?: boolean }) {
     >
       <section data-testid="display-tiles">
         <StatTileGrid columns={4}>
-          <StatTile variant="display" label="Activas" value={128} icon={Truck} />
+          <StatTile variant="display" label="Activas en todas las plazas del país" value={128} icon={Truck} />
           <StatTile variant="display" label="Por vencer" value={12} icon={Timer} tone="amber" hint="próximas 48 h" />
           <StatTile variant="display" label="Colocadas" value={96} icon={Truck} tone="green" trendValue={8} />
           <StatTile variant="display" label="Vencidas" value={6} icon={CircleDollarSign} tone="rose" trendValue={-3} />
