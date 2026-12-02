@@ -734,6 +734,13 @@
   min-width: 0;
 }
 .pr-input--block { width: 100%; }
+/* `align="end"`: an amount reads from the right edge, in tabular figures. It is on
+   the `<input>` itself, so it holds in every size, affix and the bare path. */
+.pr-input.pr-input--align-end,
+.pr-field__input.pr-input--align-end {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
 .pr-input::placeholder { color: var(--pr-fg-faint); }
 .pr-input:disabled { cursor: not-allowed; opacity: 0.6; }
 .pr-input[aria-invalid='true'] { border-color: var(--pr-danger); }
@@ -2573,9 +2580,22 @@
   cursor: not-allowed;
   opacity: 0.55;
 }
-/* The empty state fills the cell itself; it carries its own padding. */
-.pr-table__empty {
+/* The empty state fills the cell itself; it carries its own padding. The extra
+   classes make this win over the compact and ledger cell rules, and the height
+   is left to the content. */
+.pr-table .pr-table__td.pr-table__empty {
   padding: 0;
+  height: auto;
+}
+/* DataTable's empty state: a block after the table, so it takes the visible width
+   of the scroll box instead of the width of a wide table. Sticky keeps it in view
+   when the header row is scrolled sideways. */
+.pr-table__empty-block {
+  position: sticky;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  width: 100%;
+  border-top: 1px solid var(--pr-border);
 }
 .pr-table__cell--start { text-align: left; }
 .pr-table__cell--center { text-align: center; }
@@ -4313,7 +4333,11 @@ button.pr-stat-tile.pr-stat-tile--active:focus-visible {
   border-color: var(--pr-border);
   color: var(--pr-fg);
   font-weight: 600;
-  box-shadow: var(--pr-shadow-xs), inset 0 0 0 1px var(--pr-border-strong);
+  /* The ring is the foreground colour at 55%, so the checked option stays clearly
+     marked against the track in light and dark (the border token alone is 1.3:1). */
+  box-shadow:
+    var(--pr-shadow-sm),
+    inset 0 0 0 1px color-mix(in srgb, var(--pr-fg) 55%, transparent);
 }
 .pr-segmented__option:focus-visible {
   z-index: 1;

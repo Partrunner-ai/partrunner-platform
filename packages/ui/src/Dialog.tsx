@@ -76,7 +76,12 @@ export function Dialog({
       'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     );
     // A field inside `.sr-only` / `.pr-visually-hidden` is not the first thing to fill.
-    return Array.from(candidates).find((el) => !isVisuallyHidden(el)) ?? null;
+    const visible = Array.from(candidates).find((el) => !isVisuallyHidden(el));
+    if (visible) return visible;
+    // The body has controls but none is visible: focus the panel. Returning
+    // null would fall through to the header close button, and Enter would
+    // dismiss the dialog.
+    return candidates.length > 0 ? panel : null;
   }, []);
 
   return (

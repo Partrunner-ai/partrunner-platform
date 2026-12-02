@@ -307,7 +307,11 @@ export interface TableEmptyProps
   children?: ReactNode;
 }
 
-/** One row that spans the table, for a table that keeps its headers when it has no rows. */
+/**
+ * One row that spans the table, for a table that keeps its headers when it has no rows.
+ * In a table wider than its scroll box the empty state centers on the table width,
+ * not on the visible width; for a wide table put the message outside the table.
+ */
 export const TableEmpty = forwardRef<HTMLTableCellElement, TableEmptyProps>(function TableEmpty(
   { colSpan, children, className, ...props },
   ref,
@@ -321,7 +325,7 @@ export const TableEmpty = forwardRef<HTMLTableCellElement, TableEmptyProps>(func
         data-slot="table-empty"
         className={classes('pr-table__td', 'pr-table__empty', className)}
       >
-        {children ?? <EmptyState title="Sin datos" />}
+        {children === undefined ? <EmptyState title="Sin datos" /> : children}
       </td>
     </tr>
   );

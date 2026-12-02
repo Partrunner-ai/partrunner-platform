@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { ArrowRight, Plus } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button';
+import { Spinner } from './Feedback';
 
 describe('Button', () => {
   it('renders a real button by default', async () => {
@@ -220,6 +221,27 @@ describe('the link variant', () => {
       expect(svgOf().getAttribute('width')).toBe('16');
       expect(svgOf().getAttribute('height')).toBe('16');
       expect(svgOf().getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('keeps a plain element icon out of the accessibility tree', () => {
+      render(<Button icon={<Plus />}>Nuevo</Button>);
+      expect(screen.getByRole('button', { name: 'Nuevo' })).toBeTruthy();
+      expect(svgOf().getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('keeps the accessible name of an icon-only button', () => {
+      render(<Button size="icon" icon={<Plus aria-label="Eliminar" />} />);
+      expect(screen.getByRole('button', { name: 'Eliminar' })).toBeTruthy();
+      expect(svgOf().getAttribute('aria-hidden')).toBeNull();
+    });
+
+    it('does not give the package Spinner a pixel size', () => {
+      render(<Button icon={<Spinner data-testid="sp" />}>Nuevo</Button>);
+      const sp = screen.getByTestId('sp');
+      expect(sp.getAttribute('role')).toBe('status');
+      expect(sp.getAttribute('aria-hidden')).toBeNull();
+      // md Spinner, as in 2.10.0: 18px, not the button's 16px.
+      expect(sp.querySelector('svg')!.getAttribute('width')).toBe('18');
     });
 
     it('uses 14px on xs', () => {

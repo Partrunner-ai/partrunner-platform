@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { Loader2, type LucideIcon } from 'lucide-react';
 import { Slot } from './Slot';
+import { Spinner } from './Feedback';
 import { withIconDefaults } from './iconElement';
 
 export type ButtonVariant =
@@ -111,7 +112,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   const renderedIcon = !Icon
     ? null
     : isValidElement(Icon)
-      ? withIconDefaults(Icon, { size: iconSize, 'aria-hidden': true })
+      ? withIconDefaults(
+          Icon,
+          // The package Spinner has its own size scale (sm | md | lg), so a
+          // pixel size would be invalid there. Lucide already hides an icon
+          // that has no accessible name, so no `aria-hidden` default is set:
+          // an icon with an `aria-label` keeps its name.
+          Icon.type === Spinner ? {} : { size: iconSize },
+        )
       : (() => {
           const IconComponent = Icon as LucideIcon;
           return <IconComponent size={iconSize} aria-hidden />;

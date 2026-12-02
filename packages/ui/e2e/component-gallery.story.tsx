@@ -701,6 +701,7 @@ function UiCatalog({ mode }: { mode: CatalogMode }) {
           <Input label="Folio" defaultValue="F-0042" warning="Ese folio se usó la semana pasada" fullWidth />
           <Input label="Cliente" defaultValue="Coppel" readOnly fullWidth />
           <Input label="Monto (MXN)" defaultValue="1,250.00" leading="$" affix="box" fullWidth />
+          <Input label="Monto pronosticado (MXN)" defaultValue="1,250.00" leading="$" affix="box" align="end" fullWidth />
           <Select
             label="Tipo de unidad"
             placeholder="Selecciona una opción"

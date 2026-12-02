@@ -115,3 +115,44 @@ test('the compact variants follow the dark theme', async ({ mount, page }) => {
     });
   }
 });
+
+for (const dark of [false, true]) {
+  test(`the checked md option ring is at least 3:1 against the track (${dark ? 'dark' : 'light'})`, async ({
+    mount,
+    page,
+  }) => {
+    await mount(<CompactVariants dark={dark} />);
+    const ratio = await page.evaluate(() => {
+      // Resolve any CSS colour (color-mix, oklch) to sRGB through a canvas pixel,
+      // painted over a base colour so a translucent colour is composited.
+      const px = (css: string, base = '#000000') => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+        ctx.fillStyle = base;
+        ctx.fillRect(0, 0, 1, 1);
+        ctx.fillStyle = css;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+        return [r!, g!, b!];
+      };
+      const hex = (c: number[]) => `rgb(${c.join(',')})`;
+      const lum = (c: number[]) =>
+        c
+          .map((v) => v / 255)
+          .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+          .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+      const main = getComputedStyle(document.querySelector('main')!);
+      const group = document.querySelector<HTMLElement>('[aria-label="Vista"]')!;
+      const checked = group.querySelector<HTMLElement>('[aria-checked="true"]')!;
+      const pageBg = px(main.backgroundColor);
+      const track = px(getComputedStyle(group).backgroundColor, hex(pageBg));
+      const surface = px(getComputedStyle(checked).backgroundColor, hex(pageBg));
+      // The ring is the foreground colour at 55%, drawn over the option surface.
+      const ring = px(`color-mix(in srgb, ${main.color} 55%, transparent)`, hex(surface));
+      const [hi, lo] = [lum(ring), lum(track)].sort((a, b) => b - a) as [number, number];
+      return (hi + 0.05) / (lo + 0.05);
+    });
+    expect(ratio).toBeGreaterThanOrEqual(3);
+  });
+}

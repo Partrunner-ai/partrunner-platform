@@ -454,6 +454,21 @@ describe('Dialog initial focus and hidden fields', () => {
     );
   });
 
+  it('focuses the panel, not the close button, when every candidate is hidden', async () => {
+    render(
+      <Dialog open onClose={() => {}} title="Cierre">
+        <span className="sr-only">
+          <input aria-label="Oculto" />
+        </span>
+      </Dialog>,
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('dialog')),
+    );
+    expect(document.activeElement).not.toBe(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(document.activeElement).not.toBe(screen.getByLabelText('Oculto'));
+  });
+
   it('keeps the hidden field in the Tab trap', async () => {
     const user = userEvent.setup();
     render(

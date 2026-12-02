@@ -50,10 +50,35 @@ describe('Table', () => {
     const { container } = render(<Table columns={columns} rows={[]} empty="Sin facturas" />);
     expect(screen.getByText('Sin facturas')).toBeTruthy();
     expect(container.querySelectorAll('thead th')).toHaveLength(columns.length);
-    const cells = container.querySelectorAll('tbody td[colspan]');
-    expect(cells).toHaveLength(1);
-    expect(cells[0]?.getAttribute('colspan')).toBe(String(columns.length));
-    expect(cells[0]?.className).toBe('pr-table__td pr-table__empty');
+    // The empty state is a block after the table, not a cell: a cell would center
+    // on the width of a wide table.
+    expect(container.querySelector('tbody td')).toBeNull();
+    const block = container.querySelector('.pr-table__scroll > .pr-table__empty-block');
+    expect(block?.textContent).toBe('Sin facturas');
+    expect(block?.previousElementSibling?.tagName).toBe('TABLE');
+  });
+
+  it('renders no empty node for empty={null}, and no Tab stop when there are no rows', () => {
+    const { container } = render(<Table columns={columns} rows={[]} empty={null} />);
+    expect(container.querySelector('.pr-table__empty-block')).toBeNull();
+    expect(container.querySelectorAll('thead th')).toHaveLength(columns.length);
+    expect(container.querySelector('.pr-table__scroll')?.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('keeps the scroll region focusable when there are rows', () => {
+    const { container } = render(<Table columns={columns} rows={rows} />);
+    expect(container.querySelector('.pr-table__scroll')?.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('TableEmpty keeps an empty-string child instead of the default', () => {
+    render(
+      <TableRoot>
+        <TableBody>
+          <TableEmpty colSpan={2}>{''}</TableEmpty>
+        </TableBody>
+      </TableRoot>,
+    );
+    expect(screen.queryByText('Sin datos')).toBeNull();
   });
 
   it('TableEmpty defaults to a «Sin datos» empty state', () => {

@@ -6,6 +6,20 @@ import { EmptyState, Spinner } from './Feedback';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './Card';
 import { Badge } from './Badge';
 
+describe('Input align', () => {
+  it('adds the end class only with align="end", in the bare and composite paths', () => {
+    const { rerender } = render(<Input aria-label="Monto" />);
+    expect(screen.getByLabelText('Monto').className).not.toContain('align-end');
+    rerender(<Input aria-label="Monto" align="start" />);
+    expect(screen.getByLabelText('Monto').className).not.toContain('align-end');
+    rerender(<Input aria-label="Monto" align="end" />);
+    expect(screen.getByLabelText('Monto').className).toContain('pr-input--align-end');
+    rerender(<Input label="Monto" leading="$" affix="box" align="end" />);
+    expect(screen.getByLabelText('Monto').className).toContain('pr-input--align-end');
+    expect(screen.getByLabelText('Monto').hasAttribute('align')).toBe(false);
+  });
+});
+
 describe('Input', () => {
   it('ties the label to the field without needing an explicit id', async () => {
     render(<Input label="Correo" />);

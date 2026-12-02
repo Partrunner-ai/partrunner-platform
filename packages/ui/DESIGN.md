@@ -337,8 +337,11 @@ Do not store class names in a map.
 - `Table` `stickyHeader` pins the header to the nearest scroll ancestor. It is on by default when
   `maxHeight` is set. Inside a scroll box you own, use `overflow={false}` with `stickyHeader`: with
   `overflow` on and no `maxHeight`, the wrapper clips vertically and sticky does nothing.
-- An empty `Table` keeps its column headers. In a compound table, put `<TableEmpty colSpan={n} />`
-  (default child: `EmptyState` «Sin datos») in the body.
+- An empty `Table` (with `columns` and `rows`) keeps its column headers and shows the empty state as a
+  block after the table, at the visible width of the scroll box; `empty={null}` shows none. In a
+  compound table, put `<TableEmpty colSpan={n} />` (default child: `EmptyState` «Sin datos») in the
+  body. In a table wider than its scroll box, `TableEmpty` centers on the table width, not on the
+  visible width.
 - `FileDropzone` speaks Spanish by default and has a plural form with `multiple`; `browseLabel`
   overrides it. `onFilesRejected(files, source, rejections)` gives each rejected file a reason:
   `'type'` (does not match `accept`) or `'count'` (extra file while `multiple` is off).
@@ -391,7 +394,7 @@ Do not store class names in a map.
 - `SegmentedControl onReselect` runs when the person clicks the checked option (or presses Enter or
   Space on it). Use it to clear a filter. `onChange` still fires only when the value changes.
 - `SegmentedControl size="compact"` is the small size. Use it for a toolbar or a dense filter row.
-  The checked option of `md` and `lg` has a 1px ring and weight 600.
+  The checked option of `md` and `lg` has a 1px ring in the foreground colour at 55% (at least 3:1 against the track in light and dark).
 
 ## 4. Hierarchy and density
 
@@ -477,6 +480,7 @@ feels.
 
 - **Warning.** `warning="Ese folio se usó la semana pasada"` on `Input`, `Select` or `Textarea` shows an amber
   border and message. It does not block: no `role="alert"`, no `aria-invalid`. `error` wins when both are set.
+- **Amounts.** `Input align="end"` right-aligns the text and sets tabular figures, in every size and affix. Use it for a money or quantity field in a table. The default is `'start'`.
 - **Read-only.** Pass the native `readOnly` to `Input` or `Textarea`. The field gets a tinted background and keeps
   full-contrast text and focus. A `Select` has no read-only state: use `disabled` or show the value as text.
 - **Affix.** `leading="$"` with `affix="box"` draws the unit in a box that touches the border. Name the unit in the

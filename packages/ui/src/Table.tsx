@@ -5,7 +5,7 @@ import {
   type RefAttributes,
 } from 'react';
 import { EmptyState, Spinner } from './Feedback';
-import { TableEmpty, TableRoot, densityClass, type TableRootProps } from './TablePrimitives';
+import { TableRoot, densityClass, type TableRootProps } from './TablePrimitives';
 
 export {
   TableBody,
@@ -209,6 +209,9 @@ export function DataTable<T>({
   const densityModifier = densityClass(density);
   const dense = densityModifier ? ` ${densityModifier}` : '';
 
+  const isEmpty = rows.length === 0;
+  const emptyNode = typeof empty === 'string' ? <EmptyState title={empty} /> : empty;
+
   return (
     <div className={shell}>
       {stickyFirstColumn ? (
@@ -223,7 +226,9 @@ export function DataTable<T>({
         className={'pr-table__scroll' + (maxHeight !== undefined ? ' pr-table__scroll--capped' : '')}
         role="region"
         aria-label={label}
-        tabIndex={0}
+        // With no rows there is nothing to scroll to by keyboard, and 2.10.0 had
+        // no focusable region in that state either.
+        tabIndex={isEmpty ? undefined : 0}
         style={
           maxHeight !== undefined
             ? { maxHeight: typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight }
@@ -256,11 +261,6 @@ export function DataTable<T>({
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 ? (
-              <TableEmpty colSpan={columns.length || 1}>
-                {typeof empty === 'string' ? <EmptyState title={empty} /> : empty}
-              </TableEmpty>
-            ) : null}
             {rows.map((row, i) => (
               <tr
                 key={getRowKey ? getRowKey(row, i) : i}
@@ -319,6 +319,14 @@ export function DataTable<T>({
             ))}
           </tbody>
         </table>
+        {/* Outside the table on purpose: a cell would center on the table width,
+            which is wider than the screen for a wide table, and cut the message
+            off. A block here takes the visible width of the scroll box. The table
+            above still has its headers and no rows, which a screen reader reads
+            as an empty table, followed by this text. */}
+        {isEmpty && empty !== null ? (
+          <div className="pr-table__empty-block">{emptyNode}</div>
+        ) : null}
       </div>
     </div>
   );

@@ -19,6 +19,11 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
    * such as "$" or "MXN". Name the unit in the label. Not called `prefix`: that is a native attribute.
    */
   affix?: 'plain' | 'box';
+  /**
+   * Alignment of the text inside the field. `'end'` right-aligns it with tabular figures, for an
+   * amount in a table. Same word and values as Button `align` and the table cell `align`.
+   */
+  align?: 'start' | 'end';
   fullWidth?: boolean;
   containerClassName?: string;
 }
@@ -29,7 +34,7 @@ type CompositeInputProps = Omit<
 >;
 
 const CompositeInput = forwardRef<HTMLInputElement, CompositeInputProps>(function CompositeInput(
-  { inputSize = 'md', leading, trailing, affix = 'plain', className, ...rest },
+  { inputSize = 'md', leading, trailing, affix = 'plain', align = 'start', className, ...rest },
   ref,
 ) {
   return (
@@ -46,7 +51,7 @@ const CompositeInput = forwardRef<HTMLInputElement, CompositeInputProps>(functio
       {leading ? <span className="pr-field__affix">{leading}</span> : null}
       <input
         ref={ref}
-        className={['pr-field__input', className].filter(Boolean).join(' ')}
+        className={['pr-field__input', align === 'end' ? 'pr-input--align-end' : null, className].filter(Boolean).join(' ')}
         {...rest}
       />
       {trailing ? <span className="pr-field__affix">{trailing}</span> : null}
@@ -73,6 +78,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     leading,
     trailing,
     affix = 'plain',
+    align = 'start',
     fullWidth = false,
     className,
     containerClassName,
@@ -107,6 +113,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           `pr-input--${inputSize}`,
           rest.readOnly ? 'pr-input--readonly' : null,
           fullWidth ? 'pr-input--block' : null,
+          align === 'end' ? 'pr-input--align-end' : null,
           containerClassName,
           className,
         ]
@@ -127,6 +134,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       leading={leading}
       trailing={trailing}
       affix={affix}
+      align={align}
       className={className}
       disabled={disabled}
       required={required}

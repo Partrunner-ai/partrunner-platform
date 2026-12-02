@@ -28,7 +28,9 @@ interface SegmentedControlBaseProps<T extends string> {
   /**
    * Called when the checked option is clicked, or activated with Enter or
    * Space. Use it to clear a filter. Arrow keys never call it, and `onChange`
-   * is still not called for the checked option.
+   * is still not called for the checked option. A radio group does not announce
+   * «uncheck», so an app that uses `onReselect` to clear a filter must also
+   * offer a visible option such as «Todos».
    */
   onReselect?: (value: T) => void;
   options: ReadonlyArray<SegmentedOption<T>>;

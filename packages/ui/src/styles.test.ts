@@ -834,11 +834,30 @@ describe('Button tone and alignment, and the SegmentedControl active mark', () =
     expect(css).not.toMatch(/\.pr-btn\s+svg/);
   });
 
+  it('aligns an Input to the end with tabular figures, only on the modifier', () => {
+    const end = exactRule('.pr-input.pr-input--align-end,\n.pr-field__input.pr-input--align-end');
+    expect(end).toContain('text-align: end');
+    expect(end).toContain('font-variant-numeric: tabular-nums');
+    expect(rule('.pr-input')).not.toContain('text-align');
+    expect(rule('.pr-field__input')).not.toContain('text-align');
+  });
+
+  it('keeps the TableEmpty padding in compact and ledger, and puts the DataTable empty block at the visible width', () => {
+    const cell = exactRule('.pr-table .pr-table__td.pr-table__empty');
+    expect(cell).toContain('padding: 0');
+    expect(cell).toContain('height: auto');
+    const block = rule('.pr-table__empty-block');
+    expect(block).toContain('position: sticky');
+    expect(block).toContain('inset-inline-start: 0');
+    expect(block).toContain('width: 100%');
+  });
+
   it('rings the checked md and lg option and keeps compact and brand as they are', () => {
     const checked = exactRule(".pr-segmented__option[aria-checked='true']");
     expect(checked).toContain('font-weight: 600');
+    expect(checked).toContain('var(--pr-shadow-sm)');
     expect(checked).toContain(
-      'box-shadow: var(--pr-shadow-xs), inset 0 0 0 1px var(--pr-border-strong)',
+      'inset 0 0 0 1px color-mix(in srgb, var(--pr-fg) 55%, transparent)',
     );
     expect(
       exactRule(".pr-segmented--compact .pr-segmented__option[aria-checked='true']"),
@@ -934,7 +953,7 @@ describe('the list composition set', () => {
     const checked = rule(".pr-segmented__option[aria-checked='true']");
     expect(checked).toContain('background: var(--pr-surface)');
     expect(checked).toContain('border-color: var(--pr-border)');
-    expect(checked).toContain('box-shadow: var(--pr-shadow-xs)');
+    expect(checked).toContain('box-shadow:');
     expect(rule('.pr-segmented__option')).not.toContain('transition: all');
   });
 
@@ -1010,6 +1029,6 @@ describe('the list composition set', () => {
 
 describe('the empty table row', () => {
   it('lets the empty state own the cell padding', () => {
-    expect(exactRule('.pr-table__empty')).toContain('padding: 0');
+    expect(exactRule('.pr-table .pr-table__td.pr-table__empty')).toContain('padding: 0');
   });
 });
