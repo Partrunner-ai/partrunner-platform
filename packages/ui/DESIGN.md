@@ -389,9 +389,15 @@ Do not store class names in a map.
   carries the tone. The label says the action; colour is extra.
 - `Button align="start"` puts the content at the start edge. Use it with `fullWidth` for a button
   that works as a list row.
-- `Button icon={<Plus />}` (an element) is rendered exactly as given. CSS sizes a bare lucide SVG
-  (24px, no size class) to 16px (14px on `xs`). `<Plus size={20} />` or a `size-5` / `h-5 w-5` class
-  keeps its own size. Limit: an explicit `size={24}` looks like the default, so use `className="size-6"`.
+- `Button icon={<Plus />}` (an element) is rendered as given inside a `display: contents` slot
+  (`.pr-btn__icon`). CSS sizes it to 16px (14px on `xs`) only when it is a bare 24x24 SVG with no
+  size class. Only the `icon` prop gets this: an SVG passed as children, an `asChild` link or a Toast
+  action keeps its own size. The rule has specificity (0,1,0), so an app rule that sizes the icon (a
+  CSS module, a plain class, a parent selector) wins. Working ways to size it: the `size` prop,
+  `size-*`, or `w-*` with `h-*`. A breakpoint-only class such as `md:size-5` turns the default off at
+  every width. With Tailwind v4 (layered utilities), a custom unlayered size class still wins, but a
+  layered utility that the class test does not match loses to the unlayered default. An explicit
+  `size={24}` looks like the default: use `className="size-6"` for 24px.
 - `SegmentedControl onReselect` runs when the person clicks the checked option (or presses Enter or
   Space on it). Use it to clear a filter. `onChange` still fires only when the value changes.
 - `SegmentedControl size="compact"` is the small size. Use it for a toolbar or a dense filter row.

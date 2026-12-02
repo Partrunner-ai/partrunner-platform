@@ -125,18 +125,22 @@
   padding: 0;
 }
 
-/* Default size of an element icon (`icon={<Plus />}`): a bare SVG at the lucide
-   default 24px that sits directly in the button and that the app did not size
-   (no size prop, no size, w- or h- class). Elements are rendered as given, so
-   this is the only place the default lives. An explicit size={24} looks the same
-   as the default: use className="size-6" for 24px. */
+/* Default size of an element icon (`icon={<Plus />}`). Button wraps only that prop
+   in a `display: contents` slot, so children SVGs, asChild links and Toast actions
+   keep their own size. The rule is a bare SVG at the lucide default 24px with no
+   size class. `:where()` keeps specificity at (0,1,0), so any app rule that sizes
+   the icon (CSS module, plain class, parent selector) wins. An explicit size={24}
+   looks like the default: use className="size-6" for 24px. */
 .pr-btn {
   --pr-btn-icon-size: 16px;
 }
 .pr-btn--xs {
   --pr-btn-icon-size: 14px;
 }
-.pr-btn > svg[width='24'][height='24']:not([class*='size-']):not([class*=' w-']):not([class*=' h-']):not([class*=':w-']):not([class*=':h-']) {
+.pr-btn__icon {
+  display: contents;
+}
+.pr-btn__icon > :where(svg[width='24'][height='24']:not([class*='size-']):not([class*=' w-']):not([class*=' h-']):not([class^='w-']):not([class^='h-']):not([class*=':w-']):not([class*=':h-'])) {
   width: var(--pr-btn-icon-size);
   height: var(--pr-btn-icon-size);
 }

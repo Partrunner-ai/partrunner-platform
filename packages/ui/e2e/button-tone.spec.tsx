@@ -53,7 +53,7 @@ for (const dark of [false, true]) {
     await mount(<ButtonTone dark={dark} />);
     const size = (name: string) =>
       page
-        .getByRole('button', { name, exact: true })
+        .getByRole(name === 'Enlace' ? 'link' : 'button', { name, exact: true })
         .locator('svg')
         .evaluate((node) => {
           const style = getComputedStyle(node);
@@ -63,6 +63,10 @@ for (const dark of [false, true]) {
     expect(await size('Clase de la app')).toEqual([20, 20]);
     expect(await size('XS')).toEqual([14, 14]);
     expect(await size('Clase h w')).toEqual([20, 20]);
+    expect(await size('Clase propia')).toEqual([20, 20]);
+    expect(await size('Hijo')).toEqual([24, 24]);
+    expect(await size('Borrar')).toEqual([24, 24]);
+    expect(await size('Enlace')).toEqual([24, 24]);
     expect(await size('Prop size')).toEqual([20, 20]);
   });
 }

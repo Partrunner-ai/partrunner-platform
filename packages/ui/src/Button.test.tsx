@@ -227,6 +227,22 @@ describe('the link variant', () => {
       expect(svgOf().getAttribute('height')).toBe('24');
     });
 
+    it('wraps only the element icon in the icon slot', () => {
+      render(
+        <>
+          <Button icon={<Plus data-testid="a" />}>Uno</Button>
+          <Button icon={ArrowRight}>Dos</Button>
+          <Button>
+            <Plus data-testid="c" /> Tres
+          </Button>
+        </>,
+      );
+      expect(screen.getByTestId('a').parentElement!.className).toBe('pr-btn__icon');
+      expect(screen.getByTestId('a').getAttributeNames()).not.toContain('size');
+      expect(screen.getByRole('button', { name: 'Dos' }).querySelector('.pr-btn__icon')).toBeNull();
+      expect(screen.getByTestId('c').parentElement!.tagName).toBe('BUTTON');
+    });
+
     it('adds no props to an app wrapper component', () => {
       const received: Record<string, unknown>[] = [];
       function AppIcon(props: Record<string, unknown>) {

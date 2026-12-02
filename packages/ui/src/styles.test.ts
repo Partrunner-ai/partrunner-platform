@@ -813,6 +813,16 @@ describe('the pinned table header', () => {
   });
 });
 
+describe('Button element icon default size', () => {
+  it('scopes a low specificity rule to the icon slot', () => {
+    expect(css).toContain('.pr-btn__icon {\n  display: contents;\n}');
+    expect(css).toContain(
+      ".pr-btn__icon > :where(svg[width='24'][height='24']:not([class*='size-']):not([class*=' w-']):not([class*=' h-']):not([class^='w-']):not([class^='h-']):not([class*=':w-']):not([class*=':h-'])) {\n  width: var(--pr-btn-icon-size);\n  height: var(--pr-btn-icon-size);",
+    );
+    expect(css).not.toContain('.pr-btn > svg');
+  });
+});
+
 describe('Button tone and alignment, and the SegmentedControl active mark', () => {
   it('colours outline and ghost by tone, with the plain token on the outline border', () => {
     const danger = exactRule('.pr-btn--outline.pr-btn--tone-danger');

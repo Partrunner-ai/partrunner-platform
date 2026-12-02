@@ -24,9 +24,12 @@ export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon';
 /**
  * Either a lucide component, which we size for you, or an already-rendered node.
  *
- * A component gets `size` 16 (14 on xs). An element is rendered exactly as given;
- * only CSS sizes a bare lucide SVG at its default 24px, so an explicit `size={24}`
- * looks like the default: pass `className="size-6"` for 24px.
+ * A component gets `size` 16 (14 on xs). An element is rendered as given inside a
+ * `display: contents` slot (`.pr-btn__icon`); only CSS sizes a bare 24x24 SVG
+ * there. Children SVGs are not touched. An explicit `size={24}` looks like the
+ * default: pass `className="size-6"` for 24px. A breakpoint-only class such as
+ * `md:size-5` turns the default off at every width. Working ways to size it:
+ * the `size` prop, `size-*`, or `w-*` with `h-*`.
  */
 export type ButtonIcon = LucideIcon | ReactElement;
 
@@ -110,7 +113,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   const renderedIcon = !Icon
     ? null
     : isValidElement(Icon)
-      ? Icon
+      ? // The slot is `display: contents`, so layout is the same as with no
+        // wrapper. It scopes the CSS default size to this prop only.
+        <span className="pr-btn__icon">{Icon}</span>
       : (() => {
           const IconComponent = Icon as LucideIcon;
           return <IconComponent size={iconSize} aria-hidden />;
