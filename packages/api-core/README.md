@@ -269,10 +269,13 @@ export const onRequestError = Sentry.captureRequestError;
   belong in `ignore` of this module.
 - With HTTP/1.1 pipelining (several requests on one socket) the second event can carry
   the URL of the first request. Browsers and proxies do not pipeline.
-- A request that began before the install has no record. Its logs wait
-  `lateErrorDelayMs` and go as warnings; a `console.error(err)` followed by a 500 gives
-  the synthetic error plus that warning, because the log cannot be tied to the request.
-  An unrelated capture silences the synthetic event of such a request for 10 s only.
+- A request that began before the install has no record (on a serverless cold start this
+  is often the first request of an instance). Its logs wait `lateErrorDelayMs` and go as
+  warnings; a `console.error(err)` followed by a 500 gives the synthetic error plus that
+  warning, because the log cannot be tied to the request. Only an error-level capture made
+  outside any record (event, context or final level) silences a cold 5xx, and each such
+  capture silences one response, for 10 s at most. A warning never does. In doubt a
+  duplicate is sent: a 5xx always has an error-level event.
 - The route template keeps segments made of plain words (`cuentas-por-pagar`,
   `corte_de_caja`, `corteDeCaja`, `v1`) so two static routes never share a key. It masks
   what looks like an id or a token: digits, UUIDs, hex, mixed or high-entropy strings,
@@ -303,9 +306,14 @@ import {
   installApiJsonParseCapture,
 } from '@partrunner-ai/api-core/observability/client';
 
-export const reporter = createUnexpectedErrorReporter({ sentry: Sentry }); // or () => lazySdk, or { capture }
+export const reporter = createUnexpectedErrorReporter({
+  sentry: { captureException: Sentry.captureException }, // or () => lazySdk, or { capture }
+});
 installApiJsonParseCapture({ reporter });
 ```
+
+Pass the one function, not the whole `Sentry` namespace: the namespace keeps every SDK export
+in the browser bundle (about +114 KB gzip in FDS).
 
 ```ts
 // a screen
