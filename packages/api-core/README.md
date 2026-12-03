@@ -348,7 +348,8 @@ try { await save(); } catch (error) { reporter.reportUnexpected(error, { scope: 
   `API answer is not JSON: <METHOD if known> <route template> <status>`. The caller
   gets the original rejection unchanged; aborts, empty 204 answers and other origins are
   ignored; the body text is never read. A `SyntaxError` it reported is not reported again
-  by `reportUnexpected`. The method is known because it wraps `fetch` to note it
+  by `reportUnexpected`. The `SyntaxError` of a 4xx answer, or of a redirect that ends outside
+  `/api/` (a login page), is expected: `reportUnexpected` ignores it too. The method is known because it wraps `fetch` to note it
   (`trackFetchMethod: false` turns that off). It returns an uninstall function.
 
 Vercel Node functions built on `withHandler` report the exceptions that the

@@ -216,6 +216,33 @@ describe('installApiJsonParseCapture', () => {
     expect(sdk.calls).toHaveLength(0);
   });
 
+  it.each([
+    { name: 'a 4xx page', path: '/api/a', status: 413, redirected: false, reported: false },
+    { name: 'a redirect to the login page', path: '/login', status: 200, redirected: true, reported: false },
+    { name: 'a 5xx page', path: '/api/a', status: 502, redirected: false, reported: true },
+    { name: 'a page that no redirect explains', path: '/login', status: 200, redirected: false, reported: true },
+  ])('the catch block reports the SyntaxError of $name: $reported', async ({ path, status, redirected, reported }) => {
+    const sdk = fakeSdk();
+    uninstall = installApiJsonParseCapture({ sentry: sdk, origin });
+    const response = new Response('<html></html>', { status });
+    Object.defineProperty(response, 'url', { value: `${origin}${path}` });
+    Object.defineProperty(response, 'redirected', { value: redirected });
+    const rejection = await response.json().catch((e: unknown) => e);
+    expect(rejection).toBeInstanceOf(SyntaxError);
+    expect(createUnexpectedErrorReporter({ sentry: sdk }).reportUnexpected(rejection)).toBe(reported);
+    expect(sdk.calls).toHaveLength(reported ? 1 : 0);
+  });
+
+  it('still reports a redirect that ends in our own API with a 2xx non-JSON answer', async () => {
+    const sdk = fakeSdk();
+    uninstall = installApiJsonParseCapture({ sentry: sdk, origin });
+    const response = new Response('<html></html>', { status: 200 });
+    Object.defineProperty(response, 'url', { value: `${origin}/api/b` });
+    Object.defineProperty(response, 'redirected', { value: true });
+    await response.json().catch(() => undefined);
+    expect((sdk.calls[0]!.error as Error).message).toBe('API answer is not JSON: /api/b 200');
+  });
+
   it('is idempotent and uninstall restores Response.prototype.json and fetch', () => {
     const sdk = fakeSdk();
     const json = Response.prototype.json;

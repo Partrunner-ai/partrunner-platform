@@ -113,8 +113,8 @@ function isNetworkFailureMessage(message: string): boolean {
 
 const MAX_PENDING = 20;
 
-/** Errors that `installApiJsonParseCapture` already reported: the catch block must not repeat them. */
-const alreadyReported = new WeakSet<object>();
+/** Errors that `installApiJsonParseCapture` reported, or knows are expected: the catch block must not report them. */
+const settledParseErrors = new WeakSet<object>();
 
 function errorName(error: unknown): string {
   if (error && typeof error === 'object') {
@@ -205,7 +205,7 @@ export function createUnexpectedErrorReporter(
     reportUnexpected(error, reportOptions = {}) {
       try {
         if (!isUnexpectedProgrammingError(error)) return false;
-        if (alreadyReported.has(error as object)) return false;
+        if (settledParseErrors.has(error as object)) return false;
         if (isExpected?.(error)) return false;
         const err = error as Error;
         const scope = typeof reportOptions.scope === 'string' ? reportOptions.scope.slice(0, 80) : '';
@@ -248,6 +248,7 @@ export function createUnexpectedErrorReporter(
 interface ResponseLike {
   status: number;
   url: string;
+  redirected?: boolean;
   headers?: { get(name: string): string | null };
 }
 interface ResponseConstructorLike {
@@ -313,16 +314,22 @@ export function installApiJsonParseCapture(
 
   const inspect = (response: ResponseLike, error: unknown): void => {
     if (errorName(error) !== 'SyntaxError') return;
-    const { status, url } = response;
+    const { status, url, redirected } = response;
+    const isOwnApi = !!origin && typeof url === 'string' && url.startsWith(`${origin}/api/`);
+    // A 4xx page (413, 404) or a redirect to the login page: expected, not a bug of the screen.
+    if ((status >= 400 && status <= 499) || (redirected === true && origin && !isOwnApi && status < 500)) {
+      settledParseErrors.add(error as object);
+      return;
+    }
     if (!(status >= 200 && status <= 299) || status === 204 || status === 205) return;
-    if (!origin || typeof url !== 'string' || !url.startsWith(`${origin}/api/`)) return;
+    if (!isOwnApi) return;
     const method = methods.get(response);
     const route = routeTemplate(url, options);
     const message = `API answer is not JSON: ${method ? `${method} ` : ''}${route} ${status}`;
     const failure = new Error(message);
     failure.name = 'ApiNotJsonError';
     failure.stack = `${failure.name}: ${message}`;
-    alreadyReported.add(error as object);
+    settledParseErrors.add(error as object);
     reporter.reportFailure(failure, {
       level: 'error',
       mechanism: 'auto.http.api-not-json',
