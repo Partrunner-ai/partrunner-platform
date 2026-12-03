@@ -69,7 +69,7 @@ export const TableFrame = forwardRef<HTMLDivElement, TableFrameProps>(function T
       shadow={shadow}
       {...rest}
       data-slot="table-frame"
-      className={['pr-table-frame', className].filter(Boolean).join(' ')}
+      className={['pr-table-frame', hasHeader ? null : 'pr-table-frame--no-header', className].filter(Boolean).join(' ')}
     >
       {hasHeader ? (
         <CardHeader

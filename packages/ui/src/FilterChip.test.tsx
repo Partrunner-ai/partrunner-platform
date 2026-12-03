@@ -104,3 +104,22 @@ describe('FilterChipRow', () => {
     expect(group.querySelectorAll('.pr-filter-chip')).toHaveLength(2);
   });
 });
+
+describe('FilterChipRow invalid', () => {
+  it('adds the invalid class, keeps aria-describedby on the group and sets no aria-invalid', () => {
+    const { getByRole } = render(
+      <FilterChipRow aria-label="Estado" aria-describedby="estado-error" invalid className="extra">
+        <FilterChip>Pendiente</FilterChip>
+      </FilterChipRow>,
+    );
+    const group = getByRole('group', { name: 'Estado' });
+    expect(group.className).toBe('pr-filter-chip-row pr-filter-chip-row--invalid extra');
+    expect(group.getAttribute('aria-describedby')).toBe('estado-error');
+    expect(group.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('is off by default', () => {
+    const { getByRole } = render(<FilterChipRow aria-label="Estado" />);
+    expect(getByRole('group').className).not.toContain('invalid');
+  });
+});

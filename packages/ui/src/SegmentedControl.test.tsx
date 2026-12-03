@@ -283,3 +283,27 @@ describe('SegmentedControl', () => {
     });
   });
 });
+
+describe('SegmentedControl aria-describedby', () => {
+  it('puts the description and label ids on the radiogroup itself', () => {
+    const { getByRole } = render(
+      <SegmentedControl
+        value="all"
+        onChange={() => {}}
+        options={OPTIONS}
+        aria-labelledby="vista-label"
+        aria-describedby="vista-error"
+      />,
+    );
+    const group = getByRole('radiogroup');
+    expect(group.getAttribute('aria-describedby')).toBe('vista-error');
+    expect(group.getAttribute('aria-labelledby')).toBe('vista-label');
+  });
+
+  it('adds no attribute when it is not passed', () => {
+    const { getByRole } = render(
+      <SegmentedControl value="all" onChange={() => {}} options={OPTIONS} aria-label="Vista" />,
+    );
+    expect(getByRole('radiogroup').hasAttribute('aria-describedby')).toBe(false);
+  });
+});

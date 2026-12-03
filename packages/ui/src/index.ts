@@ -108,6 +108,7 @@ export {
   type FileDropzoneProps,
   type FileDropzoneRejection,
   type FileDropzoneSelectionSource,
+  type FileDropzoneSize,
 } from './FileDropzone';
 export {
   FormField,
@@ -205,6 +206,7 @@ export {
   type TabsContentProps,
   type TabsListProps,
   type TabsListVariant,
+  type TabsListSize,
   type TabsOrientation,
   type TabsProps,
   type TabsTriggerProps,

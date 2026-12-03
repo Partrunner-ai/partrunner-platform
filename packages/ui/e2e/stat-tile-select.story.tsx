@@ -59,3 +59,33 @@ export function StatTileSelect({ dark = false }: { dark?: boolean }) {
     </main>
   );
 }
+
+/**
+ * A 4-column StatTileGrid of tiles with long, truncated labels, inside a grid
+ * page (`main` is an auto-sized grid, like an app shell content area).
+ */
+export function StatTileTruncate({ dark = false }: { dark?: boolean }) {
+  return (
+    <main
+      className={dark ? 'dark' : undefined}
+      style={{
+        display: 'grid',
+        gap: 24,
+        padding: 24,
+        background: 'var(--pr-bg)',
+        color: 'var(--pr-fg)',
+        fontFamily: 'var(--pr-font-body)',
+      }}
+    >
+      <StatTileGrid columns={4} data-testid="truncate-grid">
+        <StatTile truncateLabel label="Flotillas con documentos vencidos esta semana" value={7} icon={Inbox} tone="amber" />
+        <StatTile truncateLabel label="Rutas sin conductor asignado para mañana" value={12} icon={User} />
+        <StatTile truncateLabel label="Colocaciones pendientes de aprobación" value={3} hint="revisión" />
+        <StatTile truncateLabel label="Corto" value={1} />
+      </StatTileGrid>
+      <div data-testid="truncate-loose" style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+        <StatTile truncateLabel label="Flotillas con documentos vencidos esta semana" value={7} />
+      </div>
+    </main>
+  );
+}

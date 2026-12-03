@@ -286,6 +286,7 @@ Do not choose between two components for one job. If a job is not in the table, 
 | Move between **routes** | `NavigationTabs` (`currentPath`, `items`, the router's `LinkComponent`) | `Tabs`, buttons with `role="tab"` |
 | **Parts of one record** or one section, each with its own content | `Tabs` | `SegmentedControl` |
 | **Which list or view** the page shows (Todas / Mías, Por revisar / Planes, lista / tablero) | `SegmentedControl` (`size="compact"` in a dense desktop toolbar) | two `Button`s with `aria-pressed` |
+| A **main view switch** with the brand look, where each view has its own panel (Flotas / Clientes / Unidades) | `Tabs` with `TabsList variant="brand"` (`size="compact"` in a toolbar) | a `SegmentedControl` with `brand` on every option, an app class on `TabsList` |
 | Filter on one field, ≤ 7 values, with counts | `FilterChip` in `FilterChipRow` (`size="compact"` for a dense status row) | `Badge` as a button |
 | Any other filter | `MultiSelect variant="filter"` | one select per filter |
 | Date window of a list | `DateRangeFilter` | two date inputs |
@@ -320,6 +321,9 @@ Run them top to bottom and stop at the first match.
 1. Does the option change the URL path? → `NavigationTabs`.
 2. Is it a part of one open record or one section (Conversación / Perfil)? → `Tabs`.
 3. Does it change which list or which view of the data the page shows? → `SegmentedControl`.
+   When each view is its own panel and the switch is the main control of the page, with the
+   brand look → `Tabs` with `TabsList variant="brand"`. `brand` on a `SegmentedControl` option
+   marks one special option; it is not a brand view switch.
 4. Is it a filter? One field, ≤ 7 values, counts shown → `FilterChip`. A date window →
    `DateRangeFilter`. Anything else → `MultiSelect variant="filter"`.
 5. Is it a table? Uniform records → `Table columns rows` with `loading` / `empty` / `error`.
@@ -327,7 +331,7 @@ Run them top to bottom and stop at the first match.
 
 A page has at most two levels of navigation, and they never look the same. The first level is
 `NavigationTabs`. The second level is a `SegmentedControl` or `FilterChip`s. `Tabs` belong to a
-record, below its heading.
+record, below its heading, or switch the main views of a page as `TabsList variant="brand"`.
 
 Status-to-tone maps stay in the app as data (`{ pending: 'warning' }`) and feed `Badge tone`.
 Do not store class names in a map.
@@ -345,6 +349,10 @@ Do not store class names in a map.
 - `FileDropzone` speaks Spanish by default and has a plural form with `multiple`; `browseLabel`
   overrides it. `onFilesRejected(files, source, rejections)` gives each rejected file a reason:
   `'type'` (does not match `accept`) or `'count'` (extra file while `multiple` is off).
+- `FileDropzone size="compact"` is a 96px row (16px padding, 12px from 480px down): a 40px icon
+  at the start, the browse text and the description beside it. Use it in a dialog or a form
+  section. Hint, error, drag-over and the file rows work as in `md`. The default `md` stays tall
+  and centred.
 - `IconButton icon` is an element (`<MoreHorizontal size={16} aria-hidden />`). `EmptyState icon`
   is a component (`icon={Inbox}`). From `@partrunner-ai/ui/server`, `StatTile icon` and
   `EmptyState icon` are elements (`icon={<Inbox />}`): see section 10.
@@ -352,6 +360,20 @@ Do not store class names in a map.
   Its `label` names the table for a screen reader.
 - `TableFrame count` shows a number; `countLabel={(count) => `${count} planes`}` changes its text.
 - `SegmentedControl` is as wide as its options. Pass `fullWidth` only inside a narrow panel.
+  `aria-describedby` (and `aria-labelledby`) go on the `radiogroup` element: do not wrap the control
+  in a `div role="group"` for a hint or an error.
+- `FilterChipRow invalid` draws an error ring (outline, no layout shift) in the `Input` error
+  colour. The ring is as wide as the row and draws 5px outside the row box, so a parent that clips
+  overflow must leave that room (a dialog or card with its normal padding does). A `group` does
+  not support `aria-invalid`: link the error text with `aria-describedby`.
+- `TableRow tone="subtle"` paints a totals row with the foreground at 5% over the surface (a little
+  darker than body rows in light, lighter in dark; opaque, so it also fills a sticky first column).
+  Clickable hover and selected rows win over it. `EmptyState titleAs="h2" | "h3" | "h4"` makes the title a real heading (default `p`).
+  `StatTile truncateLabel` keeps the label on one line with an ellipsis and a `title` with the full
+  text; the label does not set the tile's width, so use it in a `StatTileGrid` or a sized parent.
+  `IconButton iconSize={n}` sets the icon size in px (default 18). A `TableFrame` with no title,
+  description or actions has no empty band above the rows: it pulls its rows up by `--pr-card-pad`,
+  so do not remove the card padding of that frame with a class or a style.
 - The compact variants are for a dense desktop list (a status row above a table, a view switch in
   its toolbar). Their hit area stays 40px; only the visible part is smaller.
   - `FilterChip size="compact"` is a 28px pill with 11px text. When it is active, a chip with a
@@ -405,6 +427,19 @@ Do not store class names in a map.
   Space on it). Use it to clear a filter. `onChange` still fires only when the value changes.
 - `SegmentedControl size="compact"` is the small size. Use it for a toolbar or a dense filter row.
   The checked option of `md` and `lg` has a 1px ring in the foreground colour at 55% (at least 3:1 against the track in light and dark).
+- `TabsList variant="brand"` is the brand view switch: a bordered surface track; the active tab
+  takes the accent gradient, `--pr-accent-ink` text and the accent shadow (text at least 4.5:1
+  in light and dark). `size="compact"` (default `md`) gives 32px tabs on a 40px list, as tall as
+  `SegmentedControl size="compact"`; the hit area stays 40px. It works with `default` and `brand`;
+  `line` keeps its size. Put an icon as a child before the text (`<Truck aria-hidden />Flotas`):
+  in a `brand` or `compact` list a bare 24x24 lucide icon is 16px (14px in `compact`), the same
+  rule as `Button icon`; a `default` or `line` list keeps its icons as before.
+- `Notice actions` sit on the first line of the text from 640px up: the action row is centred on
+  the title (or on the only line), so a one-line notice is not taller than its text: md goes
+  from 66 to 50px and sm from 58 to 46px. The block padding with actions is now 14px (md) and
+  12px (sm), was 12 and 8: a multi-line notice with actions is 4px (md) or 8px (sm) taller. A
+  48px action (`Button size="lg"`) grows the notice and keeps about 5px from the border in md and about 3px in sm. Do not add
+  a negative margin class (`-my-1`) to the button. Under 640px the actions wrap under the text.
 
 ## 4. Hierarchy and density
 

@@ -15,6 +15,9 @@ import {
 import { FileText, Upload } from 'lucide-react';
 import { Label } from './FormField';
 
+/** `md`: the tall drop target (160px). `compact`: a 96px row for a form or a dialog. */
+export type FileDropzoneSize = 'md' | 'compact';
+
 /** `picker` also covers native input clears, including the owning form's reset. */
 export type FileDropzoneSelectionSource = 'picker' | 'drop';
 
@@ -62,6 +65,11 @@ export interface FileDropzoneProps
     rejections: FileDropzoneRejection[],
   ) => void;
   fullWidth?: boolean;
+  /**
+   * `compact` lays the icon and the text in one row, about 96px tall, for a dialog or a
+   * form with other fields. Defaults to `md`.
+   */
+  size?: FileDropzoneSize;
   containerClassName?: string;
 }
 
@@ -182,6 +190,7 @@ export const FileDropzone = forwardRef<HTMLInputElement, FileDropzoneProps>(
       onFilesSelected,
       onFilesRejected,
       fullWidth = false,
+      size = 'md',
       containerClassName,
       className,
       id,
@@ -401,8 +410,11 @@ export const FileDropzone = forwardRef<HTMLInputElement, FileDropzoneProps>(
           {label}
         </Label>
         <div
-          className="pr-file-dropzone"
+          className={
+            size === 'compact' ? 'pr-file-dropzone pr-file-dropzone--compact' : 'pr-file-dropzone'
+          }
           data-state={state}
+          data-size={size}
           onDragEnter={handleDragEnter}
           onDragLeave={handleDragLeave}
           onDragOver={handleDragOver}
@@ -429,19 +441,21 @@ export const FileDropzone = forwardRef<HTMLInputElement, FileDropzoneProps>(
           />
           <div className="pr-file-dropzone__content">
             <span className="pr-file-dropzone__icon">
-              <Upload size={22} strokeWidth={1.8} aria-hidden="true" />
+              <Upload size={size === 'compact' ? 18 : 22} strokeWidth={1.8} aria-hidden="true" />
             </span>
-            <span className="pr-file-dropzone__browse">
-              {browseLabel ??
-                (multiple
-                  ? 'Elige archivos o arrástralos aquí'
-                  : 'Elige un archivo o arrástralo aquí')}
-            </span>
-            {hasDescription ? (
-              <span id={descriptionId} className="pr-file-dropzone__description">
-                {description}
+            <span className="pr-file-dropzone__text">
+              <span className="pr-file-dropzone__browse">
+                {browseLabel ??
+                  (multiple
+                    ? 'Elige archivos o arrástralos aquí'
+                    : 'Elige un archivo o arrástralo aquí')}
               </span>
-            ) : null}
+              {hasDescription ? (
+                <span id={descriptionId} className="pr-file-dropzone__description">
+                  {description}
+                </span>
+              ) : null}
+            </span>
           </div>
           {visibleFiles.length > 0 ? (
             <ul className="pr-file-dropzone__files">

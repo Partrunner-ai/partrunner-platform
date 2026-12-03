@@ -661,3 +661,18 @@ describe('getRowClassName', () => {
     expect(tds[2]!.className).toContain('pr-table__cell--end');
   });
 })
+
+describe('TableRow tone', () => {
+  it('adds the subtle class only for tone="subtle"', () => {
+    render(
+      <Table>
+        <TableBody>
+          <TableRow tone="subtle" data-testid="total"><TableCell>Total</TableCell></TableRow>
+          <TableRow data-testid="plain"><TableCell>Fila</TableCell></TableRow>
+        </TableBody>
+      </Table>,
+    );
+    expect(screen.getByTestId('total').className).toBe('pr-table__row pr-table__row--subtle');
+    expect(screen.getByTestId('plain').className).toBe('pr-table__row');
+  });
+});

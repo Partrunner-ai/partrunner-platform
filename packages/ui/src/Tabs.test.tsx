@@ -148,4 +148,41 @@ describe('Tabs', () => {
     expect(document.querySelector('.consumer-trigger')).toBeTruthy();
     expect(screen.getByTestId('forced-panel').hasAttribute('hidden')).toBe(true);
   });
+
+  it('keeps the default pill track at md size when no variant or size is given', () => {
+    render(<BasicTabs />);
+    const list = screen.getByRole('tablist');
+    expect(list.className).toBe('pr-tabs__list pr-tabs__list--default');
+    expect(list.getAttribute('data-size')).toBe('md');
+  });
+
+  it('marks a brand list and a compact size, and keeps keyboard selection', async () => {
+    const user = userEvent.setup();
+    render(
+      <Tabs defaultValue="company">
+        <TabsList variant="brand" size="compact" aria-label="Vista">
+          <TabsTrigger value="company">
+            <svg width="24" height="24" aria-hidden="true" />
+            Company
+          </TabsTrigger>
+          <TabsTrigger value="sales">Sales</TabsTrigger>
+        </TabsList>
+        <TabsContent value="company">Tablero</TabsContent>
+        <TabsContent value="sales">Por ejecutivo</TabsContent>
+      </Tabs>,
+    );
+    const list = screen.getByRole('tablist', { name: 'Vista' });
+    expect(list.className).toContain('pr-tabs__list--brand');
+    expect(list.className).toContain('pr-tabs__list--compact');
+    expect(list.getAttribute('data-variant')).toBe('brand');
+    expect(list.getAttribute('data-size')).toBe('compact');
+
+    const company = screen.getByRole('tab', { name: 'Company' });
+    company.focus();
+    await user.keyboard('{ArrowRight}');
+    const sales = screen.getByRole('tab', { name: 'Sales' });
+    expect(sales.getAttribute('aria-selected')).toBe('true');
+    expect(sales).toBe(document.activeElement);
+    expect(screen.getByRole('tabpanel').textContent).toBe('Por ejecutivo');
+  });
 });

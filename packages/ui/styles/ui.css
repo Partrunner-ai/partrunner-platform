@@ -941,8 +941,43 @@
 }
 .pr-file-dropzone-field__message--error { color: var(--pr-danger); }
 
+/* The text group: no box in `md`, so the icon, browse text and description keep the
+   centred column; a column beside the icon in `compact`. */
+.pr-file-dropzone__text { display: contents; }
+
+/* `size="compact"`: 96px tall, 16px padding, the 40px icon box at the start with the
+   browse text and the description beside it. The whole box stays the drop and click
+   target; selected files list under the row. */
+.pr-file-dropzone--compact {
+  gap: 12px;
+  min-height: 96px;
+  padding: 16px;
+}
+.pr-file-dropzone--compact .pr-file-dropzone__content {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  text-align: start;
+}
+.pr-file-dropzone--compact .pr-file-dropzone__icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.pr-file-dropzone--compact .pr-file-dropzone__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pr-file-dropzone--compact .pr-file-dropzone__description {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 @media (max-width: 480px) {
   .pr-file-dropzone { padding: 20px 16px; }
+  .pr-file-dropzone--compact { padding: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1796,6 +1831,61 @@
   transform: scaleY(1);
 }
 
+/* An icon child of a trigger in a `brand` or `compact` list: it never shrinks, and a
+   bare lucide SVG (24x24, no size class) takes 16px (14px in a compact list). The
+   default and line lists keep their icons as they were. `:where()` keeps the size
+   rule at (0,1,0), so an app size class or the icon's own `size` prop wins. */
+:where(.pr-tabs__list--brand, .pr-tabs__list--compact:not(.pr-tabs__list--line)) .pr-tabs__trigger > svg { flex: none; }
+:where(.pr-tabs__list--brand, .pr-tabs__list--compact:not(.pr-tabs__list--line)) .pr-tabs__trigger > :where(svg[width='24'][height='24']:not([class*='size-']):not([class*=' w-']):not([class*=' h-']):not([class^='w-']):not([class^='h-']):not([class*=':w-']):not([class*=':h-'])) {
+  width: var(--pr-tabs-icon-size);
+  height: var(--pr-tabs-icon-size);
+}
+
+/* `variant="brand"`: the default pill track; the active tab takes the accent
+   gradient, accent ink and accent shadow (the checked brand SegmentedControl
+   option). An inactive tab shows a quiet wash on hover, since the surface and
+   the elevated tokens are the same white in light. */
+.pr-tabs__list--brand {
+  --pr-tabs-icon-size: 16px;
+  gap: 4px;
+  background: var(--pr-surface);
+  box-shadow: inset 0 0 0 1px var(--pr-border);
+}
+.pr-tabs__list--brand .pr-tabs__trigger:hover:not(:disabled):not([data-state='active']) {
+  background: color-mix(in srgb, var(--pr-fg) 6%, transparent);
+}
+.pr-tabs__list--brand .pr-tabs__trigger[data-state='active'] {
+  background: var(--pr-accent);
+  background-image: var(--pr-accent-gradient);
+  color: var(--pr-accent-ink);
+  box-shadow: var(--pr-shadow-accent);
+}
+/* A yellow focus ring would not show on the yellow tab: a 2px surface gap and a
+   2px foreground ring (ink in light, near white in dark) show in both themes and
+   fit inside the 4px track padding. */
+.pr-tabs__list--brand .pr-tabs__trigger[data-state='active']:focus-visible {
+  box-shadow: 0 0 0 2px var(--pr-surface), 0 0 0 4px var(--pr-fg);
+}
+
+/* `size="compact"` on a pill track: 32px tabs with 12px text on a 40px track, as
+   tall as the compact SegmentedControl and the inputs beside it. The ::before
+   overlay grows each tab's hit area to the full 40px height. `line` keeps its size. */
+.pr-tabs__list--compact:not(.pr-tabs__list--line) {
+  --pr-tabs-icon-size: 14px;
+  gap: 4px;
+  min-height: 40px;
+}
+.pr-tabs__list--compact:not(.pr-tabs__list--line) .pr-tabs__trigger {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.pr-tabs__list--compact:not(.pr-tabs__list--line) .pr-tabs__trigger::before {
+  position: absolute;
+  inset: -4px 0;
+  content: '';
+}
+
 .pr-tabs__content {
   flex: 1;
   min-width: 0;
@@ -2593,6 +2683,14 @@
 .pr-table__row[aria-expanded='true'] .pr-table__td {
   background: var(--pr-tone-yellow-bg);
 }
+/* tone="subtle": a totals row. The foreground at 5% over the opaque surface, so it is a
+   little darker than body rows in light and a little lighter in dark. The base is opaque,
+   so the sticky first column needs no extra rule for scrolled cells. Hover and selected
+   rules have higher specificity and win. */
+.pr-table__row--subtle .pr-table__td,
+.pr-table--sticky-first .pr-table__row--subtle .pr-table__td:first-child {
+  background: color-mix(in srgb, var(--pr-fg) 5%, var(--pr-surface));
+}
 .pr-table__row--clickable:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--pr-accent);
@@ -2743,6 +2841,12 @@
 }
 .pr-table--ledger tbody > .pr-table__row:nth-child(even) > .pr-table__td {
   background: color-mix(in srgb, var(--pr-fg) 2.5%, var(--pr-surface));
+}
+/* A subtle (totals) row keeps its fill on an even stripe too, also in the sticky first
+   cell. Same specificity as the stripe, so it comes after it; the hover and selected
+   rules below tie with it and come later, so they still win. */
+.pr-table--ledger tbody > .pr-table__row.pr-table__row--subtle > .pr-table__td {
+  background: color-mix(in srgb, var(--pr-fg) 5%, var(--pr-surface));
 }
 /* Hover and selection keep the default table colours; `tbody >` lifts them over the stripe. */
 .pr-table--ledger tbody > .pr-table__row--clickable:hover > .pr-table__td,
@@ -3751,10 +3855,20 @@ button.pr-stepper__dot:focus-visible {
    `Card tone gradient`. The default variant keeps its flat wash. */
 /* The display label stays on one line and ends in an ellipsis, so a long label
    does not push the figure down and the figures of one row stay aligned. */
-.pr-stat-tile--display .pr-stat-tile__label {
+.pr-stat-tile--display .pr-stat-tile__label,
+.pr-stat-tile--truncate-label .pr-stat-tile__label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* `overflow: hidden` does not lower the intrinsic width of a nowrap line: the tile's
+   min-content stayed as wide as the whole label and widened any auto-sized grid or
+   flex parent. `truncateLabel` only: size containment takes the label out of the
+   intrinsic size, so the tile is as wide as the box it is given. `variant="display"`
+   keeps its own CSS, since containment would also cut a short label in a
+   content-sized parent. */
+.pr-stat-tile--truncate-label .pr-stat-tile__label {
+  contain: inline-size;
 }
 .pr-stat-tile--display .pr-stat-tile__value {
   margin-block-start: 12px;
@@ -3914,8 +4028,8 @@ button.pr-stat-tile.pr-stat-tile--active:focus-visible {
 }
 
 .pr-icon-btn svg {
-  width: 18px;
-  height: 18px;
+  width: var(--pr-icon-btn-icon-size, 18px);
+  height: var(--pr-icon-btn-icon-size, 18px);
 }
 
 .pr-icon-btn--default,
@@ -4152,6 +4266,13 @@ button.pr-stat-tile.pr-stat-tile--active:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+/* invalid: an outline ring in the Input error colour. An outline takes no
+   space, so the row does not move; the offset keeps it off the chips. */
+.pr-filter-chip-row--invalid {
+  outline: 1px solid var(--pr-danger);
+  outline-offset: 4px;
+  border-radius: 8px;
 }
 
 /* One tap filters the list. Quiet outline at rest; the active chip is ink on
@@ -4591,6 +4712,10 @@ button.pr-stat-tile.pr-stat-tile--active:focus-visible {
 /* The header and the rows meet on one line; a frame with no header starts at the rows. */
 .pr-table-frame__body { border-top: 1px solid var(--pr-border); }
 .pr-table-frame__body:first-child { border-top: 0; }
+/* With no header the card's top padding would leave an empty band above the rows: the body takes it back. */
+.pr-table-frame--no-header > .pr-table-frame__body {
+  margin-top: calc(-1 * var(--pr-card-pad, 0px));
+}
 /* Any table inside the frame drops its own surface: the frame is the border. */
 .pr-table-frame .pr-table__shell {
   border: 0;
@@ -5418,6 +5543,18 @@ button.pr-stat-tile.pr-stat-tile--active:focus-visible {
   margin-inline-start: auto;
 }
 .pr-notice__dismiss { flex: none; margin-block: -6px; margin-inline: 0 -8px; }
+/* On a wide notice the actions sit in a 40px box (the Button height) centred on the
+   first text line: the negative margin gives back the 19.7px the box is taller than
+   one 14px × 1.45 line. A one-line notice stays about one line tall and its text and action
+   share a centre line; with a title and a body, the action sits on the title line.
+   With actions the block padding grows (md 12 → 14px, sm 8 → 12px), so the 40px box
+   keeps 4px (md) or 2px (sm) inside the border. If a narrow container wraps the
+   actions under the text, the 10px row gap keeps the box off the text line above. */
+@media (min-width: 640px) {
+  .pr-notice__actions { min-height: 40px; margin-block: calc((1.45em - 40px) / 2); }
+  .pr-notice--has-actions { row-gap: 10px; padding-block: 14px; }
+  .pr-notice--sm.pr-notice--has-actions { padding-block: 12px; }
+}
 @media (max-width: 639px) {
   .pr-notice__body { flex-basis: 10rem; }
   .pr-notice__dismiss { order: 2; }

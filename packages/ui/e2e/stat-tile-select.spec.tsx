@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
-import { StatTileSelect } from './stat-tile-select.story';
+import { StatTileSelect, StatTileTruncate } from './stat-tile-select.story';
 
 test('a StatTile button rings when active and moves the choice on click', async ({ mount, page }) => {
   await mount(<StatTileSelect />);
@@ -36,5 +36,51 @@ for (const dark of [false, true]) {
       await group.getByRole('radio', { name: 'Mías' }).click();
       await expect(group.getByRole('radio', { name: 'Mías' })).toHaveAttribute('title', 'Asignadas a mí');
     }
+  });
+}
+
+for (const [width, name] of [
+  [1280, 'desktop'],
+  [360, 'narrow'],
+] as const) {
+  test(`a truncated StatTile label never widens its tile or the page (${name})`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await mount(<StatTileTruncate />);
+    const grid = page.getByTestId('truncate-grid');
+    const tiles = grid.locator('.pr-stat-tile');
+    await expect(tiles).toHaveCount(4);
+    const cols = (await grid.evaluate((node) => getComputedStyle(node).gridTemplateColumns))
+      .split(' ')
+      .map(parseFloat);
+    const boxes = await tiles.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const label = node.querySelector('.pr-stat-tile__label') as HTMLElement;
+        return {
+          width: node.getBoundingClientRect().width,
+          scroll: label.scrollWidth,
+          client: label.clientWidth,
+          ellipsis: getComputedStyle(label).textOverflow,
+        };
+      }),
+    );
+    boxes.forEach((box, index) => {
+      // One column on a phone, four from 1024px up; a tile is never wider than its column.
+      expect(box.width, `tile ${index}`).toBeLessThanOrEqual(cols[index % cols.length]! + 0.5);
+      expect(box.ellipsis).toBe('ellipsis');
+    });
+    for (const index of width < 1024 ? [0] : [0, 1, 2]) {
+      expect(boxes[index]!.scroll, `label ${index}`).toBeGreaterThan(boxes[index]!.client);
+    }
+    expect(boxes[3]!.scroll).toBeLessThanOrEqual(boxes[3]!.client);
+    // The page itself does not scroll sideways, and a tile alone in a flex row stays inside it.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const loose = await page
+      .getByTestId('truncate-loose')
+      .locator('.pr-stat-tile')
+      .evaluate((node) => node.getBoundingClientRect().width);
+    expect(loose).toBeLessThanOrEqual(width - 48 + 0.5);
   });
 }
