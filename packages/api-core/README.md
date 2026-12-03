@@ -224,7 +224,7 @@ export const onRequestError = Sentry.captureRequestError;
   `HandledServerError: HTTP <status> <METHOD> <route template>`) at level `error`,
   and the other distinct remembered errors as warnings, 3 reports at most. Status
   below 400 sends up to 3 distinct remembered errors as warnings. 4xx sends nothing.
-  An error captured earlier in the request (a minor one) does not hide the real cause:
+  An error captured earlier in the request (a minor one, a level other than `error`) does not hide the real cause:
   the remembered errors still go as warnings. A real Error wins over a text-only log as
   the main error. A client that leaves (no `finish`) settles on `close`. `/_next` and
   `/_vercel` are ignored. The query, body, headers and raw ids never
@@ -250,10 +250,35 @@ export const onRequestError = Sentry.captureRequestError;
   before the install has no record: its logs wait `lateErrorDelayMs` like a log after
   the response, and no synthetic 5xx is sent if an exception was captured meanwhile.
 - `ECONNRESET` and `EPIPE` are real causes when they come from an upstream or the
-  database. They are ignored only in a request whose client left.
-- The route template masks ids, files, long words and, outside `/api`, slugs of three
-  words or more. Set `staticSegments` (the route words that are code) to mask every
-  other segment.
+  database. They are ignored only in a request whose client left. The same rule holds
+  for an `AbortError` or `ResponseAborted` of `req.signal` and for an `EPIPE` logged after
+  `close`: expected only when the client left. An abort from your own timeout on a live
+  request is reported.
+- Text-only logs are never extra warnings on a 5xx that has a real Error, unless
+  `reportTextLogs: true`. Text is the cause only when there is no Error.
+- The level of a capture is read from the event, the capture context (object or Scope),
+  then the current and isolation scope. A callback form (`captureException(e, s =>
+  s.setLevel('warning'))`) is never run twice: its level is known only at
+  `beforeSendEvent`, and until then a 5xx may add one duplicate error-level event
+  instead of losing it. A 5xx always has one error-level event.
+- Limits of what Sentry does after the module marked an event: `beforeSend`,
+  `ignoreErrors` or a processor that drops the captured error drop it after the mark, so
+  the 5xx sends nothing more. With `sampleRate` below 1 a sampled-out exception is
+  discarded before `preprocessEvent`, so it does not mark the request: the synthetic event
+  is sent and is sampled too. Drop rules belong in `ignore` of this module.
+- With HTTP/1.1 pipelining (several requests on one socket) the second event can carry
+  the URL of the first request. Browsers and proxies do not pipeline.
+- A request that began before the install has no record. Its logs wait
+  `lateErrorDelayMs` and go as warnings; a `console.error(err)` followed by a 500 gives
+  the synthetic error plus that warning, because the log cannot be tied to the request.
+  An unrelated capture silences the synthetic event of such a request for 10 s only.
+- The route template keeps segments made of plain words (`cuentas-por-pagar`,
+  `corte_de_caja`, `corteDeCaja`, `v1`) so two static routes never share a key. It masks
+  what looks like an id or a token: digits, UUIDs, hex, mixed or high-entropy strings,
+  emails, `%` and `@`, and everything after a `tokenRoutePrefixes` prefix. A name inside a
+  slug (`/clientes/juan-perez-lopez`) is not found by this check: list the code words in
+  `staticSegments` (every other segment becomes `:id`) and the token routes in
+  `tokenRoutePrefixes`.
 - Limits per instance: errors once per 60 s per key, warnings once per 60 minutes per
   key (bounded maps). The key holds the cause (name and a stable, redacted message),
   so two different failures of one route are two issues.

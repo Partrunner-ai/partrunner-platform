@@ -34,20 +34,26 @@ export interface RouteTemplateOptions extends UrlScrubOptions {
   staticSegments?: readonly string[];
 }
 
+/** A word of a route: `weeks`, `corteDeCaja`, `oauth2`. */
+const WORD = /^[A-Za-z][a-z]*(?:[A-Z][a-z]+)*\d?$/;
+/** A short version: `v1`, `v12`. */
+const VERSION = /^v\d{1,2}$/i;
+
 /**
- * A route word is lower case and has no digit (`weekly-adjustment-review`);
- * an id, a token, an e-mail or an encoded value is not.
+ * True when the segment looks like an id or a token. A segment made of plain words
+ * (`cuentas-por-pagar`, `corte_de_caja`, `corteDeCaja`, `v1`) is code and stays: two
+ * different static routes must never share a template. A name inside a slug is the job of
+ * `staticSegments` and `tokenRoutePrefixes`, not of this heuristic.
  */
-function isIdLike(segment: string, underApi: boolean): boolean {
-  return (
-    /\d/.test(segment) ||
-    /[A-Z]/.test(segment) ||
-    (segment.length >= 20 && !/^[a-z]+(-[a-z]+)*$/.test(segment)) ||
-    /[%@.~+=]/.test(segment) ||
-    /^[0-9a-f]{8,}$/.test(segment) ||
-    // A page slug such as `juan-perez-lopez`. API route words stay: they are code.
-    (!underApi && /^[a-z]+(-[a-z]+){2,}$/.test(segment))
-  );
+function isIdLike(segment: string): boolean {
+  if (/[%@.~+=:]/.test(segment)) return true;
+  if (/^[0-9a-f]{8,}$/i.test(segment)) return true;
+  const parts = segment.split(/[-_]/);
+  if (parts.every(part => VERSION.test(part) || WORD.test(part))) {
+    // One long run of letters with no separator or capital is a token, not a word.
+    return parts.length === 1 && /^[a-z]{20,}$/.test(segment);
+  }
+  return true;
 }
 
 /**
@@ -63,12 +69,11 @@ export function routeTemplate(url: string | undefined, options: RouteTemplateOpt
     const raw = typeof url === 'string' ? url : '';
     const pathname = new URL(raw, 'https://local.invalid').pathname;
     const segments = pathname.split('/');
-    const underApi = segments[1] === 'api';
     const templated = segments
       .map(segment => {
         if (segment === '') return segment;
         if (known) return known.has(segment) ? segment : ':id';
-        return isIdLike(segment, underApi) ? ':id' : segment;
+        return isIdLike(segment) ? ':id' : segment;
       })
       .join('/');
     // Token routes (`/conductor/<token>`) are masked by position, whatever the segment looks like.

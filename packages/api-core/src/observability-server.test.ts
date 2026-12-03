@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaptureHintLike } from './errorCaptureShared';
 import {
   installServerErrorCapture,
+  isClientLeftError,
   isIgnorableServerError,
   rememberError,
   type ServerEventLike,
@@ -396,13 +397,18 @@ describe('console.error hook and rememberError', () => {
       withDigest('NEXT_NOT_FOUND'),
       withDigest('NEXT_HTTP_ERROR_FALLBACK;404'),
       withDigest('DYNAMIC_SERVER_USAGE'),
-      abort,
       reset,
     ]) {
       expect(isIgnorableServerError(e)).toBe(true);
       rememberError(e);
     }
     expect(isIgnorableServerError(new Error('real'))).toBe(false);
+    // An abort is expected only when the client left.
+    expect(isIgnorableServerError(abort)).toBe(false);
+    expect(isClientLeftError(abort)).toBe(true);
+    expect(isClientLeftError(Object.assign(new Error('x'), { name: 'ResponseAborted' }))).toBe(true);
+    expect(isClientLeftError(Object.assign(new Error('x'), { code: 'EPIPE' }))).toBe(true);
+    expect(isClientLeftError(new Error('real'))).toBe(false);
     expect(sentry.captured).toHaveLength(0);
   });
 });

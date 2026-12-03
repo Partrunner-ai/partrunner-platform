@@ -56,6 +56,9 @@ export interface ServerErrorCaptureSentry {
   flush(timeout?: number): PromiseLike<unknown>;
   /** Used when `getClient()` is absent or returns no client. */
   addEventProcessor?(processor: ServerEventProcessor): unknown;
+  /** Read for the level that a scope will give to an event (`withScope(s => s.setLevel(...))`). */
+  getCurrentScope?(): { getScopeData?(): { level?: unknown } } | undefined;
+  getIsolationScope?(): { getScopeData?(): { level?: unknown } } | undefined;
   getClient?():
     | {
         addEventProcessor?(processor: ServerEventProcessor): unknown;
@@ -128,6 +131,8 @@ interface RequestRecord {
   captured: boolean;
   /** The response has finished or closed: later logs are reported directly. */
   finished: boolean;
+  /** The client left before the response finished. */
+  disconnected: boolean;
 }
 
 /** A request that logs more distinct errors than this keeps the first ones. */
@@ -137,6 +142,8 @@ const MAX_REPORTS_PER_REQUEST = 3;
 const MAX_LOGGED_TEXT = 300;
 const DEFAULT_IGNORED_PREFIXES: readonly string[] = ['/_vercel', '/_next'];
 const WARNING_WINDOW_MS = 60 * 60_000;
+/** A request that began before the install is silent for its synthetic event only this long after an unattributed capture. */
+const COLD_SILENCE_MS = 10_000;
 const OWN_MECHANISMS = ['auto.http.handled-5xx', 'auto.http.logged-error'];
 
 interface State {
@@ -157,7 +164,7 @@ function getState(): State | undefined {
 }
 
 function newRecord(): RequestRecord {
-  return { errors: [], reported: false, captured: false, finished: false };
+  return { errors: [], reported: false, captured: false, finished: false, disconnected: false };
 }
 
 const CONTROL_FLOW_DIGESTS = [
@@ -169,14 +176,8 @@ const CONTROL_FLOW_DIGESTS = [
   'NEXT_PRERENDER_INTERRUPTED',
   'HANGING_PROMISE_REJECTION',
 ];
-// Stream codes that only a closed request or response produces. ECONNRESET and EPIPE are not here:
-// an upstream or a database can produce them too, so they are ignored only when the client left.
-const DISCONNECT_CODES = new Set([
-  'ERR_STREAM_PREMATURE_CLOSE',
-  'ERR_STREAM_DESTROYED',
-  'ABORT_ERR',
-]);
-
+// Stream codes that only a closed request or response produces.
+const STREAM_CLOSE_CODES = new Set(['ERR_STREAM_PREMATURE_CLOSE', 'ERR_STREAM_DESTROYED']);
 const RESET_CODES = new Set(['ECONNRESET', 'ECONNABORTED', 'EPIPE']);
 
 /** A socket reset or a broken pipe: a client disconnect only when the client left this request. */
@@ -185,23 +186,26 @@ export function isConnectionResetError(error: unknown): boolean {
   return typeof code === 'string' && RESET_CODES.has(code);
 }
 
-/** Next's control-flow errors, aborts and stream closes are not failures. */
+/**
+ * What a client that left leaves behind: a reset, a broken pipe, an abort of `req.signal`
+ * (`AbortError`, Next's `ResponseAborted`). Expected only when the client left: an abort from our
+ * own timeout on a live request is a real failure.
+ */
+export function isClientLeftError(error: unknown): boolean {
+  if (isConnectionResetError(error)) return true;
+  if (!error || typeof error !== 'object') return false;
+  const { name, message } = error as { name?: unknown; message?: unknown };
+  if (name === 'AbortError' || name === 'ResponseAborted') return true;
+  return message === 'aborted' || message === 'The operation was aborted';
+}
+
+/** Next's control-flow errors and stream closes are not failures. */
 export function isIgnorableServerError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
-  const { name, message, digest, code } = error as {
-    name?: unknown;
-    message?: unknown;
-    digest?: unknown;
-    code?: unknown;
-  };
-  if (name === 'AbortError') return true;
-  if (typeof code === 'string' && DISCONNECT_CODES.has(code)) return true;
+  const { message, digest, code } = error as { message?: unknown; digest?: unknown; code?: unknown };
+  if (typeof code === 'string' && STREAM_CLOSE_CODES.has(code)) return true;
   if (typeof digest === 'string' && CONTROL_FLOW_DIGESTS.some(d => digest.startsWith(d))) return true;
-  if (typeof message === 'string') {
-    if (CONTROL_FLOW_DIGESTS.some(d => message === d)) return true;
-    if (message === 'aborted' || message === 'The operation was aborted') return true;
-  }
-  return false;
+  return typeof message === 'string' && CONTROL_FLOW_DIGESTS.some(d => message === d);
 }
 
 /** An Error named `LoggedError` that carries redacted, shortened text. */
@@ -372,9 +376,45 @@ export function installServerErrorCapture(
     return true;
   };
 
+  const scopeLevel = (): unknown => {
+    try {
+      return (
+        sentry.getCurrentScope?.()?.getScopeData?.().level ?? sentry.getIsolationScope?.()?.getScopeData?.().level
+      );
+    } catch {
+      return undefined;
+    }
+  };
+
+  /** Hints of events whose level a callback decides later: the record waits for `beforeSendEvent`. */
+  const pendingLevel = new WeakMap<object, RequestRecord>();
+  const isErrorLevel = (level: unknown): boolean => level === undefined || level === 'error' || level === 'fatal';
+
+  /**
+   * The level the event will have. At `preprocessEvent` the scope is not applied yet, so the event
+   * still says `error`: read the capture context (object or Scope), then the current and isolation
+   * scope. A callback form is never run here (it may have side effects): its level is unknown.
+   */
+  const effectiveLevel = (event: ServerEventLike, hint: ServerEventHintLike): { level?: unknown; unknown: boolean } => {
+    const context = hint?.captureContext as
+      | { level?: unknown; getScopeData?: () => { level?: unknown } }
+      | ((...args: never[]) => unknown)
+      | null
+      | undefined;
+    if (typeof context === 'function') return { unknown: true };
+    if (context && typeof context === 'object') {
+      const fromContext = context.level ?? context.getScopeData?.().level;
+      if (fromContext !== undefined) return { level: fromContext, unknown: false };
+    }
+    const fromScope = scopeLevel();
+    return { level: fromScope ?? event.level, unknown: false };
+  };
+
   /**
    * Runs inside `captureException` (the `preprocessEvent` hook), so the record and `sentErrors`
-   * are set before the call returns. It only marks: it never drops an event.
+   * are set before the call returns. It only marks: it never drops an event. A level that only a
+   * callback knows is corrected at `beforeSendEvent`; until then the record is not "reported", so a
+   * 5xx may add a duplicate instead of losing its error-level event.
    */
   const observe = (event: ServerEventLike, hint: ServerEventHintLike): void => {
     try {
@@ -389,9 +429,25 @@ export function installServerErrorCapture(
         return;
       }
       record.captured = true;
-      const context = hint?.captureContext as { level?: unknown } | null | undefined;
-      const level = typeof context?.level === 'string' ? context.level : event.level;
-      if (level === undefined || level === 'error' || level === 'fatal') record.reported = true;
+      const { level, unknown } = effectiveLevel(event, hint);
+      if (unknown) {
+        if (hint && typeof hint === 'object') pendingLevel.set(hint, record);
+      } else if (isErrorLevel(level)) {
+        record.reported = true;
+      }
+    } catch {
+      /* the observer only observes */
+    }
+  };
+
+  /** The final event: the scope is applied, so the callback form has run. */
+  const observeFinal = (event: ServerEventLike, hint: ServerEventHintLike): void => {
+    try {
+      if (!active || !hint || typeof hint !== 'object') return;
+      const record = pendingLevel.get(hint);
+      if (!record) return;
+      pendingLevel.delete(hint);
+      if (isErrorLevel(event?.level)) record.reported = true;
     } catch {
       /* the observer only observes */
     }
@@ -404,6 +460,8 @@ export function installServerErrorCapture(
     try {
       if (!(error instanceof Error) || isIgnorableServerError(error)) return;
       const record = als.getStore();
+      // The client left: what its leaving causes (reset, broken pipe, abort) is expected.
+      if (record?.disconnected && isClientLeftError(error)) return;
       if (record && !record.finished) {
         const key = causeKey(error);
         const known = record.errors.some(e => e === error || (rank === 0 && causeKey(e) === key));
@@ -445,12 +503,17 @@ export function installServerErrorCapture(
     }
   };
 
-  let removeObserver: (() => void) | undefined;
+  const removers: Array<() => void> = [];
   try {
     const client = sentry.getClient?.();
     if (client?.on) {
-      const off = client.on('preprocessEvent', observe);
-      if (typeof off === 'function') removeObserver = off as () => void;
+      for (const [hook, callback] of [
+        ['preprocessEvent', observe],
+        ['beforeSendEvent', observeFinal],
+      ] as const) {
+        const off = client.on(hook, callback);
+        if (typeof off === 'function') removers.push(off as () => void);
+      }
     } else {
       // Without the sync hook the processor runs later: the marks come late, but nothing is dropped.
       const processor: ServerEventProcessor = (event, hint) => {
@@ -488,6 +551,7 @@ export function installServerErrorCapture(
       const record = known ?? newRecord();
       records.delete(request);
       record.finished = true;
+      record.disconnected = closedEarly;
       const errors = record.errors;
       record.errors = [];
       const status = response.statusCode;
@@ -506,18 +570,24 @@ export function installServerErrorCapture(
         const error = errors[i] as Error;
         const key = causeKey(error);
         if (sentErrors.has(error) || seen.has(key)) continue;
-        if (closedEarly && isConnectionResetError(error)) continue;
+        if (closedEarly && isClientLeftError(error)) continue;
         seen.add(key);
         fresh.push(error);
       }
       fresh.sort((a, b) => (ranks.get(b) ?? 2) - (ranks.get(a) ?? 2));
+      // Free text can hold names: it is the cause only when there is no Error, and never an extra warning.
+      if (!reportTextLogs) {
+        const real = fresh.filter(error => (ranks.get(error) ?? 2) > 0);
+        const textCause = status >= 500 && !record.reported ? fresh.slice(0, 1) : [];
+        fresh.splice(0, fresh.length, ...(real.length > 0 ? real : textCause));
+      }
 
       let warnings: Error[] = [];
       if (status >= 500) {
         if (!isIgnoredResponse(ignore, method, route, status)) {
           let budget = MAX_REPORTS_PER_REQUEST;
           const coldAlreadyReported =
-            !known && lastUnrecordedCaptureAt !== undefined && now() - lastUnrecordedCaptureAt < windowMs;
+            !known && lastUnrecordedCaptureAt !== undefined && now() - lastUnrecordedCaptureAt < COLD_SILENCE_MS;
           if (!record.reported && !coldAlreadyReported) {
             let primary = fresh[0];
             if (primary) fresh.shift();
@@ -584,10 +654,12 @@ export function installServerErrorCapture(
       if (hookedConsoleError && console.error === hookedConsoleError && originalConsoleError) {
         console.error = originalConsoleError;
       }
-      try {
-        removeObserver?.();
-      } catch {
-        /* the observer is already inert */
+      for (const remove of removers) {
+        try {
+          remove();
+        } catch {
+          /* the observer is already inert */
+        }
       }
       dc.unsubscribe('@partrunner-ai/api-core/server-error-capture', keepAlive);
       delete stateChannel[STATE_SLOT];

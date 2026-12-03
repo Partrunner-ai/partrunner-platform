@@ -201,8 +201,19 @@ describe('real @sentry/node, default integrations', () => {
     expect(sent.map(e => `${e.value} [${e.level}]`).sort()).toEqual(['REAL cause [warning]', 'minor handled [error]']);
   });
 
-  it('6. a real Error is the error of a 5xx, the text log is a warning', async () => {
+  it('6/N4. a real Error is the error of a 5xx, a text log is not sent as a warning', async () => {
     install();
+    await run((_req, res) => {
+      console.error(new Error('real with stack'));
+      console.error('request failed');
+      res.statusCode = 500;
+      res.end('x');
+    });
+    expect(sent.map(e => `${e.type}: ${e.value} [${e.level}]`)).toEqual(['Error: real with stack [error]']);
+  });
+
+  it('N4. with reportTextLogs on, the text log is still a warning next to the real Error', async () => {
+    install({ reportTextLogs: true });
     await run((_req, res) => {
       console.error(new Error('real with stack'));
       console.error('request failed');
@@ -212,6 +223,112 @@ describe('real @sentry/node, default integrations', () => {
     expect(sent.map(e => `${e.type}: ${e.value} [${e.level}]`).sort()).toEqual([
       'Error: real with stack [error]',
       'LoggedError: request failed [warning]',
+    ]);
+  });
+
+  it('N4. text is the cause of a 5xx only when there is no Error', async () => {
+    install();
+    await run((_req, res) => {
+      console.error('first text');
+      console.error('second text');
+      res.statusCode = 500;
+      res.end('x');
+    });
+    expect(sent.map(e => `${e.type}: ${e.value} [${e.level}]`)).toEqual(['LoggedError: second text [error]']);
+  });
+
+  it('N1. a warning set through withScope does not count as the error of a 500', async () => {
+    install();
+    await run((_req, res) => {
+      Sentry.withScope(scope => {
+        scope.setLevel('warning');
+        Sentry.captureException(new Error('scoped warning'));
+      });
+      res.statusCode = 500;
+      res.end('x');
+    });
+    expect(sent.map(e => `${e.type}: ${e.value} [${e.level}]`).sort()).toEqual([
+      'Error: scoped warning [warning]',
+      'HandledServerError: HTTP 500 GET /api/route [error]',
+    ]);
+  });
+
+  it('N1. a callback that sets the level is not run twice and still leaves one error-level event', async () => {
+    install();
+    let calls = 0;
+    await run((_req, res) => {
+      Sentry.captureException(new Error('callback warning'), scope => {
+        calls += 1;
+        scope.setLevel('warning');
+        return scope;
+      });
+      res.statusCode = 500;
+      res.end('x');
+    });
+    expect(calls).toBe(1);
+    expect(sent.filter(e => e.level === 'error' || e.level === 'fatal').length).toBeGreaterThanOrEqual(1);
+    expect(sent.some(e => e.value === 'callback warning' && e.level === 'warning')).toBe(true);
+  });
+
+  it('N1. a capture context object with a level is read as it is', async () => {
+    install();
+    await run((_req, res) => {
+      Sentry.captureException(new Error('context warning'), { level: 'warning' });
+      res.statusCode = 500;
+      res.end('x');
+    });
+    expect(sent.some(e => e.type === 'HandledServerError' && e.level === 'error')).toBe(true);
+  });
+
+  it('N1. an error-level capture still stops the synthetic event', async () => {
+    install();
+    await run((_req, res) => {
+      Sentry.withScope(scope => {
+        scope.setLevel('error');
+        Sentry.captureException(new Error('scoped error'));
+      });
+      res.statusCode = 500;
+      res.end('x');
+    });
+    expect(sent.map(e => `${e.value} [${e.level}]`)).toEqual(['scoped error [error]']);
+  });
+
+  it('N3. an abort after the client left is expected; an abort of a live request is reported', async () => {
+    install();
+    await run(
+      async (_req, res) => {
+        console.error(Object.assign(new Error('The operation was aborted'), { name: 'AbortError' }));
+        await tick(300);
+        console.error(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }));
+        res.end('late');
+      },
+      '/api/left',
+      { destroyAfter: 40, wait: 700 }
+    );
+    expect(sent).toHaveLength(0);
+
+    await run((_req, res) => {
+      console.error(Object.assign(new Error('The operation was aborted'), { name: 'AbortError' })); // our own timeout
+      res.statusCode = 500;
+      res.end('x');
+    }, '/api/timeout');
+    expect(sent.map(e => `${e.type}: ${e.value} [${e.level}]`)).toEqual(['AbortError: The operation was aborted [error]']);
+  });
+
+  it('N5. a cold request with only console.error(err) and a 500 keeps both events (they cannot be linked)', async () => {
+    console.error = () => {};
+    await run(async (_req, res) => {
+      handle = installServerErrorCapture({ sentry: Sentry, lateErrorDelayMs: 40 }); // the request already started
+      await tick(5);
+      console.error(new Error('cold real cause'));
+      await tick(60);
+      res.statusCode = 500;
+      res.end('x');
+    });
+    // No record exists for a request that began before the install, so the log cannot be tied to it.
+    expect(sent.map(e => `${e.value} [${e.level}]`).sort()).toEqual([
+      'HTTP 500 GET /api/route [error]',
+      'cold real cause [warning]',
     ]);
   });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { routeTemplate, stableMessage } from './errorCaptureShared';
+import { STATIC_ROUTES_BY_APP } from './errorCaptureShared.routes.fixture';
 
 describe('stableMessage', () => {
   it('replaces UUIDs and hex ids before digits, so one failure is one group', () => {
@@ -22,10 +23,15 @@ describe('stableMessage', () => {
 });
 
 describe('routeTemplate', () => {
-  it('masks ids, files, long words and page slugs, and keeps API words', () => {
+  it('masks ids, files and tokens, and keeps plain words, camelCase and versions', () => {
     expect(routeTemplate('/api/weeks/42/close?x=1')).toBe('/api/weeks/:id/close');
     expect(routeTemplate('/api/weekly-adjustment-review')).toBe('/api/weekly-adjustment-review');
-    expect(routeTemplate('/clientes/juan-perez-lopez')).toBe('/clientes/:id');
+    expect(routeTemplate('/cuentas-por-pagar')).toBe('/cuentas-por-pagar');
+    expect(routeTemplate('/corte_de_caja/corteDeCaja/v1')).toBe('/corte_de_caja/corteDeCaja/v1');
+    expect(routeTemplate('/a/9f3c2a1b-1111-4222-8333-123456789abc')).toBe('/a/:id');
+    expect(routeTemplate('/a/ABCDEFGH')).toBe('/a/:id');
+    expect(routeTemplate('/a/abcdefghijklmnopqrstuvwxyz')).toBe('/a/:id');
+    expect(routeTemplate('/a/x9Zk3')).toBe('/a/:id');
     expect(routeTemplate('/files/reporte.pdf')).toBe('/files/:id');
     expect(routeTemplate('/x/deadbeefcafe')).toBe('/x/:id');
   });
@@ -38,4 +44,21 @@ describe('routeTemplate', () => {
     const options = { staticSegments: ['api', 'clients', 'close'] };
     expect(routeTemplate('/api/clients/maria-lopez/close', options)).toBe('/api/clients/:id/close');
   });
+});
+
+describe('routeTemplate on real route names', () => {
+  for (const [app, routes] of Object.entries(STATIC_ROUTES_BY_APP)) {
+    it(`gives every static route of ${app} its own template`, () => {
+      expect(routes.length).toBeGreaterThan(10);
+      const seen = new Map<string, string>();
+      const collisions: string[] = [];
+      for (const route of routes) {
+        const template = routeTemplate(route);
+        const other = seen.get(template);
+        if (other !== undefined && other !== route) collisions.push(`${other} and ${route} -> ${template}`);
+        seen.set(template, route);
+      }
+      expect(collisions).toEqual([]);
+    });
+  }
 });
