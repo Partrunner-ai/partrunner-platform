@@ -263,9 +263,10 @@ export const onRequestError = Sentry.captureRequestError;
   instead of losing it. A 5xx always has one error-level event.
 - Limits of what Sentry does after the module marked an event: `beforeSend`,
   `ignoreErrors` or a processor that drops the captured error drop it after the mark, so
-  the 5xx sends nothing more. With `sampleRate` below 1 a sampled-out exception is
-  discarded before `preprocessEvent`, so it does not mark the request: the synthetic event
-  is sent and is sampled too. Drop rules belong in `ignore` of this module.
+  the 5xx sends nothing more. The same
+  is true for `sampleRate` below 1: the SDK samples after the mark, so a sampled-out
+  exception leaves its 5xx with no event. Keep `sampleRate` at 1 for errors. Drop rules
+  belong in `ignore` of this module.
 - With HTTP/1.1 pipelining (several requests on one socket) the second event can carry
   the URL of the first request. Browsers and proxies do not pipeline.
 - A request that began before the install has no record. Its logs wait
@@ -278,7 +279,8 @@ export const onRequestError = Sentry.captureRequestError;
   emails, `%` and `@`, and everything after a `tokenRoutePrefixes` prefix. A name inside a
   slug (`/clientes/juan-perez-lopez`) is not found by this check: list the code words in
   `staticSegments` (every other segment becomes `:id`) and the token routes in
-  `tokenRoutePrefixes`.
+  `tokenRoutePrefixes`. Every route with a secret token in its path must be in
+  `tokenRoutePrefixes`: a short random token can look like a plain word.
 - Limits per instance: errors once per 60 s per key, warnings once per 60 minutes per
   key (bounded maps). The key holds the cause (name and a stable, redacted message),
   so two different failures of one route are two issues.
