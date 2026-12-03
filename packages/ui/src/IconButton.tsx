@@ -1,6 +1,7 @@
 import {
   forwardRef,
   type ButtonHTMLAttributes,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
 
@@ -19,6 +20,8 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
    * target stays at or above 44x44 on coarse pointers via padding.
    */
   compact?: boolean;
+  /** Icon width and height in px. Default 18. Sets `--pr-icon-btn-icon-size` on the button. */
+  iconSize?: number;
 }
 
 /**
@@ -37,6 +40,8 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
       size = 'md',
       variant = 'default',
       compact = false,
+      iconSize,
+      style,
       className,
       title,
       type = 'button',
@@ -50,6 +55,11 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
         {...rest}
         type={type}
         aria-label={label}
+        style={
+          iconSize === undefined
+            ? style
+            : ({ '--pr-icon-btn-icon-size': `${iconSize}px`, ...style } as CSSProperties)
+        }
         title={title ?? label}
         className={[
           'pr-icon-btn',

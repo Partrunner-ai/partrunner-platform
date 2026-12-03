@@ -494,11 +494,20 @@ export const RichSelectTrigger = forwardRef<HTMLButtonElement, RichSelectTrigger
         event.preventDefault();
         context.toggleOpen();
       } else if (!event.metaKey && !event.ctrlKey && !event.altKey) {
-        const match = context.typeahead(event.key);
-        if (match) {
+        // A closed trigger never commits on typeahead: that replaced the chosen value as
+        // soon as the user typed. Open and highlight (or seed the search); Enter confirms.
+        if (event.key.length !== 1 || event.key.trim() === '') return;
+        if (context.searchable) {
           event.preventDefault();
-          context.select(match);
+          if (!context.open) context.openFrom();
+          context.setQuery(event.key);
+          return;
         }
+        const match = context.typeahead(event.key);
+        if (!match) return;
+        event.preventDefault();
+        if (!context.open) context.openFrom();
+        context.setActiveValue(match);
       }
     };
 

@@ -45,6 +45,11 @@ interface SegmentedControlBaseProps<T extends string> {
   id?: string;
   /** Swaps the Left and Right arrows. */
   dir?: 'ltr' | 'rtl';
+  /**
+   * Id of the hint or error text for the control. It lands on the element with
+   * `role="radiogroup"`, so no wrapper `div role="group"` is needed.
+   */
+  'aria-describedby'?: string;
 }
 
 export type SegmentedControlProps<T extends string> = SegmentedControlBaseProps<T> &
@@ -71,6 +76,7 @@ export function SegmentedControl<T extends string>({
   dir = 'ltr',
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
 }: SegmentedControlProps<T>) {
   const generatedId = useId();
   const groupId = id ?? generatedId;
@@ -118,6 +124,7 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
       aria-disabled={allDisabled || undefined}
       dir={dir}
       data-slot="segmented-control"

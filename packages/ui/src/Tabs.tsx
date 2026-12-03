@@ -16,7 +16,8 @@ import {
 
 export type TabsOrientation = 'horizontal' | 'vertical';
 export type TabsActivationMode = 'automatic' | 'manual';
-export type TabsListVariant = 'default' | 'line';
+export type TabsListVariant = 'default' | 'line' | 'brand';
+export type TabsListSize = 'md' | 'compact';
 
 export interface TabsProps extends Omit<HTMLAttributes<HTMLDivElement>, 'defaultValue'> {
   value?: string;
@@ -125,11 +126,21 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(function Tabs(
 });
 
 export interface TabsListProps extends HTMLAttributes<HTMLDivElement> {
+  /**
+   * `default`: a pill track with the active tab lifted onto the surface. `line`: an
+   * underline. `brand`: the pill track with the active tab in the accent gradient, for
+   * the views of a page that the brand marks.
+   */
   variant?: TabsListVariant;
+  /**
+   * `compact`: 32px tabs on a 40px track, as tall as the inputs of a dense toolbar.
+   * It applies to the `default` and `brand` tracks; `line` keeps its size.
+   */
+  size?: TabsListSize;
 }
 
 export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(function TabsList(
-  { variant = 'default', className, ...props },
+  { variant = 'default', size = 'md', className, ...props },
   ref,
 ) {
   const { orientation } = useTabsContext('TabsList');
@@ -141,7 +152,13 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(function TabsL
       aria-orientation={orientation}
       data-slot="tabs-list"
       data-variant={variant}
-      className={['pr-tabs__list', `pr-tabs__list--${variant}`, className]
+      data-size={size}
+      className={[
+        'pr-tabs__list',
+        `pr-tabs__list--${variant}`,
+        size === 'compact' ? 'pr-tabs__list--compact' : null,
+        className,
+      ]
         .filter(Boolean)
         .join(' ')}
     />

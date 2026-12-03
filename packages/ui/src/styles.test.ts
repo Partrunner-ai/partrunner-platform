@@ -1038,8 +1038,119 @@ describe('the list composition set', () => {
   });
 });
 
+describe('the second Ventas gaps round', () => {
+  it('sizes the IconButton icon from a variable that defaults to 18px', () => {
+    const icon = exactRule('.pr-icon-btn svg');
+    expect(icon).toContain('width: var(--pr-icon-btn-icon-size, 18px)');
+    expect(icon).toContain('height: var(--pr-icon-btn-icon-size, 18px)');
+  });
+
+  it('draws the invalid FilterChipRow ring as an outline in the error colour', () => {
+    const ring = exactRule('.pr-filter-chip-row--invalid');
+    expect(ring).toContain('outline: 1px solid var(--pr-danger)');
+    expect(ring).toContain('outline-offset');
+  });
+
+  it('paints a subtle TableRow as the foreground at 5% over the surface, with hover and selected winning', () => {
+    const subtle = exactRule(
+      `.pr-table__row--subtle .pr-table__td,
+.pr-table--sticky-first .pr-table__row--subtle .pr-table__td:first-child`,
+    );
+    expect(subtle).toContain('background: color-mix(in srgb, var(--pr-fg) 5%, var(--pr-surface))');
+  });
+
+  it('truncates a StatTile label on one line, like the display variant', () => {
+    const label = exactRule(`.pr-stat-tile--display .pr-stat-tile__label,
+.pr-stat-tile--truncate-label .pr-stat-tile__label`);
+    expect(label).toContain('text-overflow: ellipsis');
+    expect(label).toContain('white-space: nowrap');
+  });
+
+  it('pulls a TableFrame body with no header over the card top padding', () => {
+    expect(exactRule('.pr-table-frame--no-header > .pr-table-frame__body')).toContain(
+      'margin-top: calc(-1 * var(--pr-card-pad, 0px))',
+    );
+  });
+});
+
 describe('the empty table row', () => {
   it('lets the empty state own the cell padding', () => {
     expect(exactRule('.pr-table .pr-table__td.pr-table__empty')).toContain('padding: 0');
+  });
+});
+
+/** The body of `selector` inside the `@media` whose params are `media`. */
+function mediaRule(media: string, selector: string): string {
+  let body: string | undefined;
+  postcss.parse(css).walkAtRules('media', (atRule) => {
+    if (atRule.params !== media) return;
+    atRule.walkRules((candidate) => {
+      if (candidate.selector === selector) body = candidate.toString();
+    });
+  });
+  if (body === undefined) throw new Error(`no ${selector} in @media ${media}`);
+  return body;
+}
+
+describe('Tabs brand and compact, FileDropzone compact, Notice actions', () => {
+  it('gives the active brand tab the brand SegmentedControl treatment and a visible focus ring', () => {
+    const active = exactRule(".pr-tabs__list--brand .pr-tabs__trigger[data-state='active']");
+    expect(active).toContain('background: var(--pr-accent)');
+    expect(active).toContain('background-image: var(--pr-accent-gradient)');
+    expect(active).toContain('color: var(--pr-accent-ink)');
+    expect(active).toContain('box-shadow: var(--pr-shadow-accent)');
+    expect(
+      exactRule(".pr-tabs__list--brand .pr-tabs__trigger[data-state='active']:focus-visible"),
+    ).toContain('0 0 0 2px var(--pr-surface), 0 0 0 4px var(--pr-fg)');
+    expect(exactRule('.pr-tabs__list--brand')).toContain('inset 0 0 0 1px var(--pr-border)');
+  });
+
+  it('keeps a compact pill track at 40px with 32px tabs and a 40px hit area, and leaves line alone', () => {
+    expect(exactRule('.pr-tabs__list--compact:not(.pr-tabs__list--line)')).toContain(
+      'min-height: 40px',
+    );
+    const trigger = exactRule('.pr-tabs__list--compact:not(.pr-tabs__list--line) .pr-tabs__trigger');
+    expect(trigger).toContain('min-height: 32px');
+    expect(trigger).toContain('font-size: 12px');
+    expect(
+      exactRule('.pr-tabs__list--compact:not(.pr-tabs__list--line) .pr-tabs__trigger::before'),
+    ).toContain('inset: -4px 0');
+  });
+
+  it('sizes a bare trigger icon from a variable at (0,1,0)', () => {
+    expect(exactRule('.pr-tabs__list')).toContain('--pr-tabs-icon-size: 16px');
+    expect(css).toContain(
+      ".pr-tabs__trigger > :where(svg[width='24'][height='24']:not([class*='size-'])",
+    );
+    expect(exactRule('.pr-tabs__trigger > svg')).toContain('flex: none');
+  });
+
+  it('keeps the md FileDropzone and lays compact out as a 96px row', () => {
+    const md = rule('.pr-file-dropzone');
+    expect(md).toContain('min-height: 160px');
+    expect(md).toContain('padding: 24px');
+    expect(exactRule('.pr-file-dropzone__text')).toContain('display: contents');
+    const compact = rule('.pr-file-dropzone--compact');
+    expect(compact).toContain('min-height: 96px');
+    expect(compact).toContain('padding: 16px');
+    expect(exactRule('.pr-file-dropzone--compact .pr-file-dropzone__content')).toContain(
+      'flex-direction: row',
+    );
+    expect(mediaRule('(max-width: 480px)', '.pr-file-dropzone--compact')).toContain(
+      'padding: 12px',
+    );
+  });
+
+  it('centres Notice actions on the first line only on a wide screen', () => {
+    const actions = mediaRule('(min-width: 640px)', '.pr-notice__actions');
+    expect(actions).toContain('min-height: 40px');
+    expect(actions).toContain('margin-block: calc((1.45em - 40px) / 2)');
+    const withActions = mediaRule('(min-width: 640px)', '.pr-notice--has-actions');
+    expect(withActions).toContain('row-gap: 10px');
+    expect(withActions).toContain('padding-block: 14px');
+    expect(
+      mediaRule('(min-width: 640px)', '.pr-notice--sm.pr-notice--has-actions'),
+    ).toContain('padding-block: 12px');
+    expect(rule('.pr-notice')).toContain('align-items: flex-start');
   });
 });

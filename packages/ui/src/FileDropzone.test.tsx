@@ -230,4 +230,36 @@ describe('FileDropzone', () => {
     );
     expect(screen.getByText('Otro texto')).toBeTruthy();
   });
+
+  it('keeps the tall md drop target by default and lays compact out as one row', () => {
+    const { rerender } = render(
+      <FileDropzone label="Archivo" description="CSV de hasta 10 MB." onFilesSelected={() => undefined} />,
+    );
+    const zone = dropzone();
+    expect(zone.className).toBe('pr-file-dropzone');
+    expect(zone.getAttribute('data-size')).toBe('md');
+    expect(zone.querySelector('.pr-file-dropzone__icon svg')?.getAttribute('width')).toBe('22');
+    const text = zone.querySelector('.pr-file-dropzone__text');
+    expect(text?.querySelector('.pr-file-dropzone__browse')).toBeTruthy();
+    expect(text?.querySelector('.pr-file-dropzone__description')?.textContent).toBe(
+      'CSV de hasta 10 MB.',
+    );
+
+    rerender(
+      <FileDropzone
+        label="Archivo"
+        description="CSV de hasta 10 MB."
+        size="compact"
+        onFilesSelected={() => undefined}
+      />,
+    );
+    expect(dropzone().className).toBe('pr-file-dropzone pr-file-dropzone--compact');
+    expect(dropzone().getAttribute('data-size')).toBe('compact');
+    expect(dropzone().querySelector('.pr-file-dropzone__icon svg')?.getAttribute('width')).toBe(
+      '18',
+    );
+    expect(screen.getByLabelText('Archivo').getAttribute('aria-describedby')).toContain(
+      'description',
+    );
+  });
 });

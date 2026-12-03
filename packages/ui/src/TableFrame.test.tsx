@@ -147,3 +147,12 @@ describe('the compound table bare option', () => {
     );
   });
 });
+
+describe('TableFrame without a header', () => {
+  it('marks a frame with no header and not one with a title', () => {
+    const bare = render(<TableFrame><div /></TableFrame>);
+    expect(bare.container.querySelector('.pr-table-frame')?.className).toContain('pr-table-frame--no-header');
+    const titled = render(<TableFrame title="Colocadas"><div /></TableFrame>);
+    expect(titled.container.querySelector('.pr-table-frame')?.className).not.toContain('no-header');
+  });
+});

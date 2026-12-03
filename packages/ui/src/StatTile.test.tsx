@@ -170,3 +170,22 @@ describe('StatTile', () => {
     expect(button.querySelector('span.pr-stat-tile__footer')).not.toBeNull();
   });
 });
+
+describe('StatTile truncateLabel', () => {
+  it('adds the class and a title with the full string label', () => {
+    const { getByText } = render(
+      <StatTile label="Flotillas con documentos vencidos" value={3} truncateLabel />,
+    );
+    const label = getByText('Flotillas con documentos vencidos');
+    expect(label.getAttribute('title')).toBe('Flotillas con documentos vencidos');
+    expect(label.closest('.pr-stat-tile')?.className).toContain('pr-stat-tile--truncate-label');
+  });
+
+  it('sets no title for a node label, and nothing by default', () => {
+    const node = render(<StatTile label={<b>Flotillas</b>} value={3} truncateLabel />);
+    expect(node.container.querySelector('.pr-stat-tile__label')?.hasAttribute('title')).toBe(false);
+    const plain = render(<StatTile label="Flotillas" value={3} />);
+    expect(plain.container.querySelector('.pr-stat-tile__label')?.hasAttribute('title')).toBe(false);
+    expect(plain.container.querySelector('.pr-stat-tile')?.className).not.toContain('truncate');
+  });
+});

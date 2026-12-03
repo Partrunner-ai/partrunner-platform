@@ -14,7 +14,11 @@ export interface NoticeProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title
   children?: ReactNode;
   /** Replaces the icon of the tone. `false` hides the icon. */
   icon?: ReactNode | false;
-  /** Controls aligned to the end edge; they wrap under the text on narrow widths. */
+  /**
+   * Controls aligned to the end edge, centred on the first line of text, so a one-line
+   * notice with a 40px Button stays one text line tall. They wrap under the text on
+   * narrow widths.
+   */
   actions?: ReactNode;
   /** When given, a close button shows. The app owns what "dismissed" means. */
   onDismiss?: () => void;
@@ -60,7 +64,13 @@ export const Notice = forwardRef<HTMLDivElement, NoticeProps>(function Notice(
       {...rest}
       role={role ?? (tone === 'danger' ? 'alert' : 'status')}
       data-slot="notice"
-      className={['pr-notice', `pr-notice--${tone}`, `pr-notice--${size}`, className]
+      className={[
+        'pr-notice',
+        `pr-notice--${tone}`,
+        `pr-notice--${size}`,
+        actions != null ? 'pr-notice--has-actions' : null,
+        className,
+      ]
         .filter(Boolean)
         .join(' ')}
     >

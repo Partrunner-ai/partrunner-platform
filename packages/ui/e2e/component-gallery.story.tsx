@@ -818,6 +818,16 @@ function UiCatalog({ mode }: { mode: CatalogMode }) {
             onFilesSelected={() => undefined}
             fullWidth
           />
+          <div data-testid="gallery-file-dropzone-compact">
+            <FileDropzone
+              size="compact"
+              label="Constancia fiscal (compact)"
+              description="PDF o imagen, hasta 10 MB."
+              accept=".pdf,image/*"
+              onFilesSelected={() => undefined}
+              fullWidth
+            />
+          </div>
         </div>
       </CatalogSection>
 
@@ -969,6 +979,7 @@ function UiCatalog({ mode }: { mode: CatalogMode }) {
           <Card>
             <EmptyState
               icon={PackageCheck}
+              titleAs="h3"
               title="No hay pendientes"
               description="Todas las rutas de este periodo tienen evidencia completa."
               action={<Button size="sm" variant="secondary">Actualizar</Button>}
@@ -1053,6 +1064,36 @@ function UiCatalog({ mode }: { mode: CatalogMode }) {
             </TabsContent>
             <TabsContent value="monthly">
               <Card padding="sm">Monthly operational performance.</Card>
+            </TabsContent>
+          </Tabs>
+
+          <Tabs defaultValue="fleets" data-testid="gallery-tabs-brand">
+            <TabsList variant="brand" aria-label="Demand view">
+              <TabsTrigger value="fleets"><Truck aria-hidden />Fleets</TabsTrigger>
+              <TabsTrigger value="clients"><Users aria-hidden />Clients</TabsTrigger>
+              <TabsTrigger value="units"><Boxes aria-hidden />Units</TabsTrigger>
+            </TabsList>
+            <TabsContent value="fleets">
+              <Card padding="sm">Brand view switch, md.</Card>
+            </TabsContent>
+            <TabsContent value="clients">
+              <Card padding="sm">Demand by client.</Card>
+            </TabsContent>
+            <TabsContent value="units">
+              <Card padding="sm">Demand by unit type.</Card>
+            </TabsContent>
+          </Tabs>
+
+          <Tabs defaultValue="week" data-testid="gallery-tabs-brand-compact">
+            <TabsList variant="brand" size="compact" aria-label="Projection range">
+              <TabsTrigger value="week">Week</TabsTrigger>
+              <TabsTrigger value="month">Month</TabsTrigger>
+            </TabsList>
+            <TabsContent value="week">
+              <Card padding="sm">Brand view switch, compact, in a toolbar.</Card>
+            </TabsContent>
+            <TabsContent value="month">
+              <Card padding="sm">Monthly projection.</Card>
             </TabsContent>
           </Tabs>
         </div>
@@ -1262,6 +1303,119 @@ function UiCatalog({ mode }: { mode: CatalogMode }) {
               </TableRow>
             </TableFooter>
           </Table>
+
+          <div data-testid="gallery-table-subtle-row" style={{ minWidth: 0 }}>
+            <Table aria-label="Rutas con fila de totales">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ruta</TableHead>
+                  <TableHead>Cliente</TableHead>
+                  <TableHead numeric>Importe</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow>
+                  <TableCell>ROUTE-001</TableCell>
+                  <TableCell>Example Co.</TableCell>
+                  <TableCell numeric>$18,450</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>ROUTE-002</TableCell>
+                  <TableCell>Northwind</TableCell>
+                  <TableCell numeric>$22,390</TableCell>
+                </TableRow>
+                <TableRow tone="subtle">
+                  <TableCell>Total</TableCell>
+                  <TableCell>2 rutas</TableCell>
+                  <TableCell numeric>$40,840</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+
+          <div data-testid="gallery-table-subtle-sticky" style={{ minWidth: 0 }}>
+            <Table aria-label="Rutas con fila de totales y primera columna fija" stickyFirstColumn>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ruta</TableHead>
+                  <TableHead>Cliente</TableHead>
+                  <TableHead numeric>Importe</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow>
+                  <TableCell>ROUTE-001</TableCell>
+                  <TableCell>Example Co.</TableCell>
+                  <TableCell numeric>$18,450</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>ROUTE-002</TableCell>
+                  <TableCell>Northwind</TableCell>
+                  <TableCell numeric>$22,390</TableCell>
+                </TableRow>
+                <TableRow tone="subtle">
+                  <TableCell>Total</TableCell>
+                  <TableCell>2 rutas</TableCell>
+                  <TableCell numeric>$40,840</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+
+          <div style={{ display: 'grid', gap: 16, minWidth: 0 }} data-testid="gallery-table-frames">
+            <div data-testid="gallery-table-frame-bare">
+              <TableFrame>
+                <Table aria-label="Marco sin encabezado" bare>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Ruta</TableHead>
+                      <TableHead>Estado</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableRow>
+                      <TableCell>ROUTE-001</TableCell>
+                      <TableCell>En ruta</TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </TableFrame>
+            </div>
+            <div data-testid="gallery-table-frame-titled">
+              <TableFrame title="Rutas del día" description="Marco con encabezado propio.">
+                <Table aria-label="Marco con título" bare>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Ruta</TableHead>
+                      <TableHead>Estado</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableRow>
+                      <TableCell>ROUTE-001</TableCell>
+                      <TableCell>En ruta</TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </TableFrame>
+            </div>
+          </div>
+
+          <div data-testid="gallery-segmented-described" style={{ minWidth: 0 }}>
+            <SegmentedControl<'day' | 'week'>
+              aria-label="Periodo del reporte"
+              aria-describedby="gallery-segmented-help"
+              value="week"
+              onChange={() => {}}
+              options={[
+                { value: 'day', label: 'Día' },
+                { value: 'week', label: 'Semana' },
+              ]}
+            />
+            <p id="gallery-segmented-help" style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--pr-fg-muted)' }}>
+              La semana empieza el lunes.
+            </p>
+          </div>
         </div>
       </CatalogSection>
 
@@ -1306,12 +1460,19 @@ function UiCatalog({ mode }: { mode: CatalogMode }) {
               footer="vs. semana pasada"
             />
             <StatTile label="Rutas del día" value={128} icon={MapPinned} />
+            <StatTile label="Flotillas con documentos vencidos esta semana" value={7} truncateLabel />
           </div>
           <div className="catalog__row">
             <IconButton label="Editar" icon={<Search />} size="sm" variant="default" />
             <IconButton label="Primario" icon={<Plus />} variant="primary" />
             <IconButton label="Peligro" icon={<Trash2 />} variant="danger" />
             <IconButton label="Compacto" icon={<Boxes />} compact />
+            <IconButton label="Icono grande" icon={<Search />} iconSize={24} />
+            <FilterChipRow aria-label="Estado con error" aria-describedby="gallery-chip-error" invalid>
+              <FilterChip>Pendiente</FilterChip>
+              <FilterChip>Listo</FilterChip>
+            </FilterChipRow>
+            <span id="gallery-chip-error">Elige un estado.</span>
             <Button size="sm" variant="secondary" onClick={() => setConfirmOpen(true)}>
               Abrir confirmación
             </Button>
@@ -1530,6 +1691,9 @@ function PatternsDemo() {
         Los cambios se aplican en la próxima semana.
       </Notice>
       <Notice tone="info">Los datos se actualizan cada hora.</Notice>
+      <Notice data-testid="gallery-notice-one-line-action" tone="danger" size="sm" actions={<Button size="sm" variant="ghost">Reintentar</Button>}>
+        No pudimos cargar la cobertura de cierre.
+      </Notice>
       <Notice tone="success" title="Pago enviado" size="sm">La flota recibirá el depósito mañana.</Notice>
       <Notice tone="danger" title="No se pudo guardar">Revisa la conexión e inténtalo de nuevo.</Notice>
       <Notice tone="neutral" icon={false}>Sin cambios desde la última revisión.</Notice>

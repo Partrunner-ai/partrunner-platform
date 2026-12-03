@@ -58,4 +58,15 @@ describe('Notice', () => {
     expect(ref.current?.className).toContain('extra');
     expect(ref.current?.className).toContain('pr-notice--sm');
   });
+
+  it('marks a notice with actions so its action can centre on the first line', () => {
+    const { getByRole, rerender } = render(
+      <Notice size="sm" actions={<button type="button">Reintentar</button>}>
+        No pudimos cargar la cobertura.
+      </Notice>,
+    );
+    expect(getByRole('status').className).toContain('pr-notice--has-actions');
+    rerender(<Notice size="sm">No pudimos cargar la cobertura.</Notice>);
+    expect(getByRole('status').className).not.toContain('pr-notice--has-actions');
+  });
 });

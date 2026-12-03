@@ -163,11 +163,19 @@ export const TableFooter = forwardRef<HTMLTableSectionElement, TableFooterProps>
 export interface TableRowProps extends HTMLAttributes<HTMLTableRowElement> {
   /** Adds package-owned focus and hover treatment even when activation is delegated. */
   interactive?: boolean;
+  /**
+   * `subtle` is for a totals row: the foreground at 5% over the surface, a little
+   * darker than body rows in light and lighter in dark. The fill is opaque, so it also
+   * holds under a sticky first column. Clickable hover and selected rows win over it.
+   * Default `default`.
+   */
+  tone?: 'default' | 'subtle';
 }
 
 export const TableRow = forwardRef<HTMLTableRowElement, TableRowProps>(function TableRow(
   {
     interactive = false,
+    tone = 'default',
     className,
     tabIndex,
     onClick,
@@ -208,7 +216,12 @@ export const TableRow = forwardRef<HTMLTableRowElement, TableRowProps>(function 
       aria-disabled={ariaDisabled}
       data-slot="table-row"
       tabIndex={isInteractive ? (tabIndex ?? 0) : tabIndex}
-      className={classes('pr-table__row', isInteractive && 'pr-table__row--clickable', className)}
+      className={classes(
+        'pr-table__row',
+        isInteractive && 'pr-table__row--clickable',
+        tone === 'subtle' && 'pr-table__row--subtle',
+        className,
+      )}
       onClick={isInteractive ? handleClick : onClick}
       onKeyDown={isInteractive ? handleKeyDown : onKeyDown}
     />
