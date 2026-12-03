@@ -1,5 +1,31 @@
 # @partrunner-ai/ui
 
+## 2.11.0
+
+### Minor Changes
+
+- Ventas gaps. Button: `tone` (danger, success) for outline and ghost, `align="start"`, and a CSS default size (16px, 14px on xs) only for
+  a bare 24x24 SVG passed as the `icon` element (wrapped in a `display: contents` slot, specificity (0,1,0)); SVG children
+  are not touched, also inside `asChild` (`<Button asChild icon={<Plus />}>` gets the slot and the default), nor are Toast actions. Element icons now
+  sit inside `span.pr-btn__icon`, so a direct-child selector (`[&>svg]:…`, `.pr-btn > svg`, a test query `button > svg`) no longer matches
+  them: use a descendant selector (`[&_svg]`). Size it with the `size` prop, `size-*` or `w-*`/`h-*`; `md:size-5` alone turns the
+  default off at every width. An explicit `size={24}` looks like the default, so use `className="size-6"` for 24px. Input, Select, Textarea: `warning` (amber, no alert), a
+  read-only look driven by `readOnly`, Input `affix="box"`, Textarea `resize="none"`, Input `align="end"` (right-aligned tabular figures for amounts). SegmentedControl: clearer active option for
+  md and lg, `onReselect`. Table: `stickyHeader` for an app-owned scroll box, `TableEmpty`, and an empty DataTable keeps its
+  headers. FileDropzone: Spanish default text and a reason per rejected file. Dialog: the default first focus skips fields
+  inside `.sr-only` or `.pr-visually-hidden`.
+- More Ventas gaps, all additive except the last. SegmentedControl: `aria-describedby` reaches the `radiogroup`. FilterChipRow: `invalid` draws an error ring (outline, no layout shift) in the Input error colour (the ring is as wide as the row and draws 5px outside the row box, so a parent that clips overflow must leave that room; a dialog or card with its normal padding does); link the error text with `aria-describedby`. TableRow: `tone="subtle"` for a totals row (foreground at 5% over the surface, visibly different from body rows in light and dark; hover and selected win). EmptyState: `titleAs` (`h2`, `h3`, `h4`, `p`; default `p`). StatTile: `truncateLabel` (one line, ellipsis, `title` for a string label); a truncated label no longer widens its tile or an auto-sized parent (`contain: inline-size` on the label; `variant="display"` is unchanged). IconButton: `iconSize` in px (default 18). Visible default change: a TableFrame with no title, description or actions no longer leaves the 16px top padding of its card above the rows; the rows now start at the card edge.
+- RichSelect: typing a letter on a closed trigger no longer replaces the chosen value. It opens the list and highlights the first match (or, with `RichSelectSearch`, opens it with the letter as the query), and Enter confirms. This replaces the Ventas app patch of 2.10. That seeded letter now also reaches `RichSelectSearch` `onQueryChange`, once, with the letter as the value; closing and reopening still report nothing.
+- Ventas gaps 2, visual. Tabs: `TabsList variant="brand"` (bordered surface track; the active tab takes the accent gradient,
+  `--pr-accent-ink` text and the accent shadow, at least 4.5:1 in light and dark) and `size="compact"` (32px tabs on a 40px list, for
+  `default` and `brand`; `line` keeps its size). In a `brand` or `compact` list a bare 24x24 SVG child of a tab is 16px (14px in compact), specificity (0,1,0); `default` and `line` lists keep their icons as before.
+  FileDropzone: `size="compact"`, a 96px row with the icon at the start; the default `md` does not change. Visible default change,
+  Notice: from 640px up, a notice with `actions` centres the action row on the first text line (the title, or the only line). A
+  one-line notice with an action is shorter (md 66 to 50px, sm 58 to 46px) and the action moves up about 10px. The block padding of a
+  notice with actions is now 14px (md) and 12px (sm), was 12 and 8, so a multi-line notice with actions is 4px (md) or 8px (sm) taller;
+  its action moves up about 10px to the title line. A 48px action grows the notice and keeps about 5px from the border in md and about 3px in sm. Under 640px, a notice with real actions does not change; a notice whose `actions` is `false` or an empty string (for example from `cond && <Button/>`) no longer renders an empty actions row, so under 640px it is 8px shorter (4px in `size="sm"`). A notice without actions does not change. Remove app negative margins (`-my-1`) on Notice action buttons.
+  Default markup changes without a visual change: every `TabsList` and `FileDropzone` now has a `data-size` attribute, and the FileDropzone text is wrapped in `span.pr-file-dropzone__text` (`display: contents` in the default size). An app snapshot or a child selector on that markup must be updated.
+
 ## 2.10.0
 
 ### Minor Changes
