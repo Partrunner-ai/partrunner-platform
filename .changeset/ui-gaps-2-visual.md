@@ -9,5 +9,5 @@ FileDropzone: `size="compact"`, a 96px row with the icon at the start; the defau
 Notice: from 640px up, a notice with `actions` centres the action row on the first text line (the title, or the only line). A
 one-line notice with an action is shorter (md 66 to 50px, sm 58 to 46px) and the action moves up about 10px. The block padding of a
 notice with actions is now 14px (md) and 12px (sm), was 12 and 8, so a multi-line notice with actions is 4px (md) or 8px (sm) taller;
-its action moves up about 10px to the title line. A 48px action grows the notice and keeps 5px from the border. Under 640px, and a
-notice without actions, do not change. Remove app negative margins (`-my-1`) on Notice action buttons.
+its action moves up about 10px to the title line. A 48px action grows the notice and keeps about 5px from the border in md and about 3px in sm. Under 640px, a notice with real actions does not change; a notice whose `actions` is `false` or an empty string (for example from `cond && <Button/>`) no longer renders an empty actions row, so under 640px it is 8px shorter (4px in `size="sm"`). A notice without actions does not change. Remove app negative margins (`-my-1`) on Notice action buttons.
+Default markup changes without a visual change: every `TabsList` and `FileDropzone` now has a `data-size` attribute, and the FileDropzone text is wrapped in `span.pr-file-dropzone__text` (`display: contents` in the default size). An app snapshot or a child selector on that markup must be updated.

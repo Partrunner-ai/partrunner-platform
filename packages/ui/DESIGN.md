@@ -363,7 +363,9 @@ Do not store class names in a map.
   `aria-describedby` (and `aria-labelledby`) go on the `radiogroup` element: do not wrap the control
   in a `div role="group"` for a hint or an error.
 - `FilterChipRow invalid` draws an error ring (outline, no layout shift) in the `Input` error
-  colour. A `group` does not support `aria-invalid`: link the error text with `aria-describedby`.
+  colour. The ring is as wide as the row and draws 5px outside the row box, so a parent that clips
+  overflow must leave that room (a dialog or card with its normal padding does). A `group` does
+  not support `aria-invalid`: link the error text with `aria-describedby`.
 - `TableRow tone="subtle"` paints a totals row with the foreground at 5% over the surface (a little
   darker than body rows in light, lighter in dark; opaque, so it also fills a sticky first column).
   Clickable hover and selected rows win over it. `EmptyState titleAs="h2" | "h3" | "h4"` makes the title a real heading (default `p`).
@@ -436,7 +438,7 @@ Do not store class names in a map.
   the title (or on the only line), so a one-line notice is not taller than its text: md goes
   from 66 to 50px and sm from 58 to 46px. The block padding with actions is now 14px (md) and
   12px (sm), was 12 and 8: a multi-line notice with actions is 4px (md) or 8px (sm) taller. A
-  48px action (`Button size="lg"`) grows the notice and keeps 5px from the border. Do not add
+  48px action (`Button size="lg"`) grows the notice and keeps about 5px from the border in md and about 3px in sm. Do not add
   a negative margin class (`-my-1`) to the button. Under 640px the actions wrap under the text.
 
 ## 4. Hierarchy and density
