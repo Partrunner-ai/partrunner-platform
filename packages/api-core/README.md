@@ -194,30 +194,42 @@ and the scrubbers above.
 
 `@partrunner-ai/api-core/observability/server` is Node-only (it uses
 `node:diagnostics_channel` and `node:async_hooks`, so it never enters a browser or
-edge bundle). Call it once from `instrumentation.ts`, inside the `nodejs` runtime
-branch and after `Sentry.init`. It is idempotent across hot reloads and repeated
-`register()` calls.
+edge bundle). Call it once in `sentry.server.config.ts`, on the line after `Sentry.init`.
+It is idempotent across hot reloads and repeated `register()` calls.
+
+```ts
+// sentry.server.config.ts: static imports only
+import * as Sentry from '@sentry/nextjs';
+import { installServerErrorCapture } from '@partrunner-ai/api-core/observability/server';
+
+Sentry.init({ /* ... */ });
+installServerErrorCapture({
+  sentry: Sentry,
+  getWaitUntil: () => {
+    const c = (globalThis as any)[Symbol.for('@vercel/request-context')]?.get?.();
+    return c?.waitUntil?.bind(c);
+  },
+  // A 5xx that is an expected state: the channel sees the status, never the body.
+  ignore: [{ method: 'POST', route: '/api/feature/:id/run', status: 503 }],
+});
+```
 
 ```ts
 // instrumentation.ts
+import * as Sentry from '@sentry/nextjs';
+
 export async function register() {
-  if (process.env.NEXT_RUNTIME === 'nodejs') {
-    const Sentry = await import('@sentry/nextjs');
-    const { installServerErrorCapture } = await import('@partrunner-ai/api-core/observability/server');
-    // ...Sentry.init(...) first
-    installServerErrorCapture({
-      sentry: Sentry,
-      getWaitUntil: () => {
-        const c = (globalThis as any)[Symbol.for('@vercel/request-context')]?.get?.();
-        return c?.waitUntil?.bind(c);
-      },
-      // A 5xx that is an expected state: the channel sees the status, never the body.
-      ignore: [{ method: 'POST', route: '/api/feature/:id/run', status: 503 }],
-    });
-  }
+  // No other `await` before this line.
+  if (process.env.NEXT_RUNTIME === 'nodejs') await import('./sentry.server.config');
+  if (process.env.NEXT_RUNTIME === 'edge') await import('./sentry.edge.config');
 }
 export const onRequestError = Sentry.captureRequestError;
 ```
+
+The order matters on a serverless cold start. Next does not wait for `register()` before
+the first request, so each `await` before `Sentry.init` is a gap in which a route can run
+with no Sentry client: its `captureException` is lost, and only the synthetic error arrives.
+An `await` between `Sentry.init` and the install loses the `console.error` of that request.
 
 - Each request gets a record. When the response finishes: status 500 or more and no
   error event captured yet sends the last remembered error (else a synthetic
@@ -260,7 +272,8 @@ export const onRequestError = Sentry.captureRequestError;
   then the current and isolation scope. A callback form (`captureException(e, s =>
   s.setLevel('warning'))`) is never run twice: its level is known only at
   `beforeSendEvent`, and until then a 5xx may add one duplicate error-level event
-  instead of losing it. A 5xx always has one error-level event.
+  instead of losing it. A 5xx always has one error-level event, within the limits below
+  (`ignore`, and one error per key per 60 s per instance).
 - Limits of what Sentry does after the module marked an event: `beforeSend`,
   `ignoreErrors` or a processor that drops the captured error drop it after the mark, so
   the 5xx sends nothing more. The same
@@ -273,9 +286,9 @@ export const onRequestError = Sentry.captureRequestError;
   is often the first request of an instance). Its logs wait `lateErrorDelayMs` and go as
   warnings; a `console.error(err)` followed by a 500 gives the synthetic error plus that
   warning, because the log cannot be tied to the request. A 5xx of a request without a
-  record always sends the synthetic error-level event, even when something was captured
-  meanwhile: a cold throw or a cold capture followed by a 500 may give one duplicate, never
-  a loss by this module. A cold `console.error(err)` followed by a 4xx sends a warning; a
+  record sends the synthetic error-level event (subject to `ignore` and the 60 s limit), even
+  when something was captured meanwhile: a cold throw or a cold capture followed by a 500 can
+  give one duplicate (it does on Vercel), never a loss by this module. A cold `console.error(err)` followed by a 4xx sends a warning; a
   warm one sends nothing.
 - The route template keeps segments made of plain words (`cuentas-por-pagar`,
   `corte_de_caja`, `corteDeCaja`, `v1`) so two static routes never share a key. It masks
@@ -286,7 +299,8 @@ export const onRequestError = Sentry.captureRequestError;
   `tokenRoutePrefixes`. Every route with a secret token in its path must be in
   `tokenRoutePrefixes`: a short random token can look like a plain word.
 - Limits per instance: errors once per 60 s per key, warnings once per 60 minutes per
-  key (bounded maps). The key holds the cause (name and a stable, redacted message),
+  key (bounded maps). A repeat of the same failure in that time sends no new event, so the
+  number of events is not the number of 5xx answers. The key holds the cause (name and a stable, redacted message),
   so two different failures of one route are two issues.
 - Next control flow (`NEXT_REDIRECT`, `NEXT_NOT_FOUND`, `DYNAMIC_SERVER_USAGE` and
   similar digests), `AbortError` and client disconnects are not errors.

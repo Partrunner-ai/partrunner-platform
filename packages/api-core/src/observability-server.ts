@@ -330,7 +330,6 @@ export function installServerErrorCapture(
   let active = true;
   /** True while this module is inside its own `captureException` call. */
   let capturing = false;
-  /** When an exception event was captured with no request record (a request that began before install). */
   const causeKey = (error: Error): string => `${error.name}|${stableMessage(error.message, scrub)}`;
   const routeOptions = { ...scrub, staticSegments };
 
