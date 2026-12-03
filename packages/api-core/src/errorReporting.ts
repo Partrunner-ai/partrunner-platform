@@ -125,7 +125,20 @@ const NUMERIC_SEGMENT = /^\d+$/;
 /** Long ids and tokens. The digit keeps long kebab-case route names readable. */
 const OPAQUE_SEGMENT = /^(?=[0-9a-z_-]*\d)[0-9a-z_-]{20,}$/i;
 /** Markers this module writes. Kept as they are so sanitising is idempotent. */
-const MARKER_SEGMENT = /^\[(?:id|token|redacted)\]$/;
+const MARKER_SEGMENT = /^\[(?:id|token|redacted|file)\](?:\.[a-z0-9]{1,5})?$/i;
+/**
+ * A document or media file: its name is what the person who uploaded it wrote
+ * (`Juan Perez INE.pdf`). A list, not any extension: `chat.postMessage`,
+ * `main.js` and `orders.json` are routes.
+ */
+const UPLOADED_FILE =
+  /\.(pdf|xml|jpe?g|png|webp|gif|svg|hei[cf]|tiff?|bmp|docx?|xls[xmb]?|pptx?|od[tsp]|rtf|csv|tsv|txt|eml|msg|zip|rar|7z|mp4|mov|avi|webm|3gp|mp3|m4a|ogg|opus|wav|aac|cer|key|p12|pfx)(?:[\s(_~-].*)?$/i;
+/**
+ * A Supabase storage route up to its bucket. What follows is the object key:
+ * folders and file name are data, whatever they look like.
+ */
+const STORAGE_BUCKET =
+  /^\/storage\/v1\/(?:object\/(?:(?:upload\/sign|info\/(?:public|authenticated|sign)|list(?:-v2)?|public|sign|authenticated|info)\/)?|render\/image\/(?:public|sign|authenticated)\/|s3\/)[^/]+(?=\/|$)/i;
 
 /**
  * STF public links whose next path segment is a secret token:
@@ -235,12 +248,15 @@ function tokenSegmentIndexes(path: string, options: UrlScrubOptions): Set<number
 
 /**
  * Normalises a pathname: ids become `[id]`, the token of a token route becomes
- * `[token]`, and a segment with sensitive data becomes `[redacted]`. The
- * result also groups errors by route instead of by record.
+ * `[token]`, a document or media file becomes `[file].pdf` (its extension), and
+ * a segment with sensitive data or a folder of a storage key becomes
+ * `[redacted]`. The result also groups errors by route instead of by record.
  */
 export function sanitizePath(pathname: string, options: UrlScrubOptions = {}): string {
   const path = (pathname || '/').replace(/\/+$/, '') || '/';
   const tokenIndexes = tokenSegmentIndexes(path, options);
+  const bucket = STORAGE_BUCKET.exec(path)?.[0];
+  const keyIndex = bucket === undefined ? Infinity : bucket.split('/').length;
   return (
     path
       .split('/')
@@ -260,6 +276,9 @@ export function sanitizePath(pathname: string, options: UrlScrubOptions = {}): s
         } catch {
           /* Malformed encoding: evaluate the raw segment. */
         }
+        const extension = UPLOADED_FILE.exec(decoded.trim())?.[1];
+        if (extension) return `[file].${extension.toLowerCase()}`;
+        if (index >= keyIndex) return '[redacted]';
         return redactSensitiveText(decoded) === decoded ? segment : '[redacted]';
       })
       .join('/') || '/'
@@ -356,6 +375,21 @@ function cutDomSelectorAttributes(text: string): string {
 }
 
 /**
+ * The last segment when the whole text is one URL or path, with or without a
+ * method (a span description). `'` and `(` are valid there (`O'Brien (1).pdf`),
+ * but the patterns for URLs inside a sentence stop at them.
+ */
+const LAST_SEGMENT = /^((?:[A-Z]{3,7} )?(?:https?:\/\/|\/)(?:[^\s?#]*\/)?)([^\s/?#]+)(?=[?#]|$)/i;
+
+/** Only removes text: what is left goes through the same masking as before. */
+function maskLastFileName(text: string): string {
+  return text.replace(LAST_SEGMENT, (all: string, before: string, name: string) => {
+    const extension = UPLOADED_FILE.exec(name.replace(/%20/g, ' '))?.[1];
+    return extension ? `${before}[file].${extension.toLowerCase()}` : all;
+  });
+}
+
+/**
  * Cuts the text at the first SDK DOM-attribute selector, sanitises every URL
  * and path inside it (with or without a scheme or host), then redacts the
  * rest.
@@ -365,7 +399,7 @@ export function scrubText(text: string, options: UrlScrubOptions = {}): string {
   const cut = cutDomSelectorAttributes(text);
   if (cut.length > MAX_REDACT_LENGTH) return mask(cut);
   return redactSensitiveText(
-    cut
+    maskLastFileName(cut)
       .replace(EMBEDDED_URL, url => sanitizeUrl(url, options))
       .replace(HOST_PATH, (_match, boundary: string, hostPath: string) => {
         return `${boundary}${sanitizeUrl(`https://${hostPath}`, options).replace(/^https:\/\//, '')}`;

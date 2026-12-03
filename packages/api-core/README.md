@@ -129,7 +129,12 @@ What the options guarantee:
     (`token=…`, `"accessToken":"…"`), emails, CURP, RFC, IP addresses, amounts, phones, CLABE
     and 10+ digit runs.
   - It sanitises URLs and paths inside text. URLs lose their query and hash, IP-literal hosts
-    become `[ip]`, ids become `[id]`, and token-route secrets become `[token]`.
+    become `[ip]`, ids become `[id]`, and token-route secrets become `[token]`. On every host, and
+    in a path without a host, a document or media file becomes `[file]` plus its extension
+    (`/uploads/Juan%20Perez.pdf` → `/uploads/[file].pdf`), because people write names in file names.
+    In a Supabase storage URL the bucket stays and every folder of the key becomes `[redacted]`.
+    Code files (`.js`, `.css`, `.json`) stay. A folder name in another object store is not masked.
+    Inside a longer sentence, a name with a raw space, `'` or `(` is masked only up to that character.
   - Key rules apply whatever the value type. Credential and raw-request keys (`token`, `session`,
     `cookie`, `authorization`, `apiKey`, `body`, `query`) are dropped. Money and identity keys
     (`amount`, `rfc`, `curp`, `clabe`, `phone`, `email`, `name` variants, `address`, `ip`,
@@ -238,7 +243,9 @@ An `await` between `Sentry.init` and the install loses the `console.error` of th
   below 400 sends up to 3 distinct remembered errors as warnings. 4xx sends nothing.
   An error captured earlier in the request (a minor one, a level other than `error`) does not hide the real cause:
   the remembered errors still go as warnings. A real Error wins over a text-only log as
-  the main error. A client that leaves (no `finish`) settles on `close`. `/_next` and
+  the main error. A client that leaves (no `finish`) settles when its socket closes: one listener
+  for each socket, none on the response. A process warning (`MaxListenersExceededWarning`,
+  `DeprecationWarning`), as text or as an object, is never remembered. `/_next` and
   `/_vercel` are ignored. The query, body, headers and raw ids never
   leave: the route is a template (`/api/weeks/:id/close`).
 - What `console.error` remembers: Error objects (also one level inside a plain
@@ -260,7 +267,8 @@ An `await` between `Sentry.init` and the install loses the `console.error` of th
   Error as sent. It never drops an event: when in doubt a duplicate is sent. An SDK
   without that hook gets an event processor that marks later. A request that began
   before the install has no record: its logs wait `lateErrorDelayMs` like a log after
-  the response. Its 5xx always sends the synthetic event (see the limits below).
+  the response. Its 5xx sends the synthetic event unless an error-level event of the same method and
+  path was captured (see the limits below).
 - `ECONNRESET` and `EPIPE` are real causes when they come from an upstream or the
   database. They are ignored only in a request whose client left. The same rule holds
   for an `AbortError` or `ResponseAborted` of `req.signal` and for an `EPIPE` logged after
@@ -286,9 +294,12 @@ An `await` between `Sentry.init` and the install loses the `console.error` of th
   is often the first request of an instance). Its logs wait `lateErrorDelayMs` and go as
   warnings; a `console.error(err)` followed by a 500 gives the synthetic error plus that
   warning, because the log cannot be tied to the request. A 5xx of a request without a
-  record sends the synthetic error-level event (subject to `ignore` and the 60 s limit), even
-  when something was captured meanwhile: a cold throw or a cold capture followed by a 500 can
-  give one duplicate (it does on Vercel), never a loss by this module. A cold `console.error(err)` followed by a 4xx sends a warning; a
+  record sends the synthetic error-level event (subject to `ignore` and the 60 s limit), except
+  when an error-level event with its method and path was captured before it ended (the SDK scope
+  has them in `onRequestError` and in an instrumented request). One captured error stops one
+  synthetic event, so of two cold requests with the same method and path one can stand for the
+  other. A capture without method and path, with a callback, or after the response still gives
+  one duplicate. A cold `console.error(err)` followed by a 4xx sends a warning; a
   warm one sends nothing.
 - The route template keeps segments made of plain words (`cuentas-por-pagar`,
   `corte_de_caja`, `corteDeCaja`, `v1`) so two static routes never share a key. It masks

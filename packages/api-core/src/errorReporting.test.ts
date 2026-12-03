@@ -1275,3 +1275,79 @@ describe('encoded slashes in token routes', () => {
     expect(sanitizePath(once)).toBe(once);
   });
 });
+
+describe('names of uploaded files in URLs', () => {
+  const host = 'https://abc.supabase.co';
+  const names = /juan|perez|p%C3%A9rez|brien|lopez|maria/i;
+
+  it.each([
+    ['/storage/v1/object/fleet-docs/Juan%20Perez%20INE.pdf', '/storage/v1/object/fleet-docs/[file].pdf'],
+    ['/storage/v1/object/public/docs/Juan Perez.PDF', '/storage/v1/object/public/docs/[file].pdf'],
+    ['/storage/v1/object/sign/docs/42/juan-perez/ine', '/storage/v1/object/sign/docs/[id]/[redacted]/[redacted]'],
+    ['/storage/v1/object/upload/sign/docs/juan.perez', '/storage/v1/object/upload/sign/docs/[redacted]'],
+    ['/storage/v1/object/info/docs/maria.jpg', '/storage/v1/object/info/docs/[file].jpg'],
+    ['/storage/v1/object/public/public/maria/a.png', '/storage/v1/object/public/public/[redacted]/[file].png'],
+    ['/storage/v1/render/image/public/fotos/maria.webp', '/storage/v1/render/image/public/fotos/[file].webp'],
+    ['/uploads/Juan%20O\'Brien%20(1).xlsx', '/uploads/[file].xlsx'],
+    ['/uploads/maria.pdf%20(1)', '/uploads/[file].pdf'],
+  ])('masks %s with and without the host, and twice gives the same', (raw, expected) => {
+    for (const origin of [host, '']) {
+      const once = sanitizeUrl(`${origin}${raw}?token=x`);
+      expect(once).toBe(`${origin}${expected}`);
+      expect(sanitizeUrl(once)).toBe(once);
+    }
+  });
+
+  it.each([
+    '/storage/v1/object/list/fleet-docs',
+    '/storage/v1/object/public/fleet-docs',
+    '/storage/v1/bucket/fleet-docs',
+    '/rest/v1/rpc/fn_portal_adoption_metrics',
+    '/api/chat.postMessage',
+    '/api/users.info',
+    '/v1.0/me/messages',
+    '/_next/static/chunks/main.js',
+    '/.well-known/openid-configuration',
+    '/orders.json',
+  ])('keeps the route %s', path => {
+    expect(sanitizeUrl(`${host}${path}`)).toBe(`${host}${path}`);
+  });
+
+  it.each([
+    "/a'/conductor/SecretTok'",
+    "/a'https://app.test/conductor/SecretTok'",
+    "https://h.test/a'app.partrunner.com/conductor/SecretTok'",
+    '/a"/conductor/SecretTok"',
+    'GET https://h.test/a(/conductor/SecretTok',
+    'https://h.test/x.pdf;https://h.test=/conductor/SecretTok',
+  ])('still masks a token route after a delimiter: %s', text => {
+    expect(scrubText(text)).not.toContain('SecretTok');
+  });
+
+  it('stays fast on a long hostile path', () => {
+    const started = performance.now();
+    for (const unit of ["'.", "'a:", '.pdf(', '/a']) scrubText(`/a${unit.repeat(2000)} `.slice(0, 3990));
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it('masks them in breadcrumbs, spans and messages, and keeps the host and the route', () => {
+    const path = "/storage/v1/object/docs/Juan%20O'Brien%20(1).pdf";
+    const url = `${host}${path}`;
+    const event = scrubEvent({
+      message: `Upload failed: ${host}/storage/v1/object/docs/Maria%20Lopez.pdf (409)`,
+      breadcrumbs: [{ category: 'fetch', data: { url, method: 'POST', status_code: 400 } }],
+      spans: [
+        {
+          description: `POST ${url}`,
+          data: { 'url.full': url, 'url.path': path, 'http.target': path, 'http.url': url, url },
+        },
+        { description: `GET ${path}` },
+      ],
+    });
+    expect(JSON.stringify(event)).not.toMatch(names);
+    expect(event.message).toBe(`Upload failed: ${host}/storage/v1/object/docs/[file].pdf (409)`);
+    expect(event.breadcrumbs?.[0]?.data?.url).toBe(`${host}/storage/v1/object/docs/[file].pdf`);
+    expect(event.spans?.[0]?.description).toBe(`POST ${host}/storage/v1/object/docs/[file].pdf`);
+    expect(event.spans?.[1]?.description).toBe('GET /storage/v1/object/docs/[file].pdf');
+  });
+});
