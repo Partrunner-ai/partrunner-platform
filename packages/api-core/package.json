@@ -71,6 +71,26 @@
         "types": "./dist/observability.d.cts",
         "default": "./dist/observability.cjs"
       }
+    },
+    "./observability/server": {
+      "import": {
+        "types": "./dist/observability-server.d.ts",
+        "default": "./dist/observability-server.js"
+      },
+      "require": {
+        "types": "./dist/observability-server.d.cts",
+        "default": "./dist/observability-server.cjs"
+      }
+    },
+    "./observability/client": {
+      "import": {
+        "types": "./dist/observability-client.d.ts",
+        "default": "./dist/observability-client.js"
+      },
+      "require": {
+        "types": "./dist/observability-client.d.cts",
+        "default": "./dist/observability-client.cjs"
+      }
     }
   },
   "main": "./dist/index.cjs",
@@ -94,6 +114,7 @@
   },
   "devDependencies": {
     "@sentry/core": "^10.76.1",
+    "@sentry/node": "10.78.0",
     "@supabase/supabase-js": "^2.90.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.10.2",

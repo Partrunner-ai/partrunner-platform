@@ -186,6 +186,173 @@ What the options guarantee:
   ignored. Network failures stay visible.
 - The entry contains no lookbehind regex, so it parses on iOS Safari before 16.4.
 
+### Unexpected errors without editing each route
+
+Two entries catch the failures that routes and screens hide. Both take Sentry as an
+argument (no SDK dependency), and every event still passes the app's `beforeSend`
+and the scrubbers above.
+
+`@partrunner-ai/api-core/observability/server` is Node-only (it uses
+`node:diagnostics_channel` and `node:async_hooks`, so it never enters a browser or
+edge bundle). Call it once in `sentry.server.config.ts`, on the line after `Sentry.init`.
+It is idempotent across hot reloads and repeated `register()` calls.
+
+```ts
+// sentry.server.config.ts: static imports only
+import * as Sentry from '@sentry/nextjs';
+import { installServerErrorCapture } from '@partrunner-ai/api-core/observability/server';
+
+Sentry.init({ /* ... */ });
+installServerErrorCapture({
+  sentry: Sentry,
+  getWaitUntil: () => {
+    const c = (globalThis as any)[Symbol.for('@vercel/request-context')]?.get?.();
+    return c?.waitUntil?.bind(c);
+  },
+  // A 5xx that is an expected state: the channel sees the status, never the body.
+  ignore: [{ method: 'POST', route: '/api/feature/:id/run', status: 503 }],
+});
+```
+
+```ts
+// instrumentation.ts
+import * as Sentry from '@sentry/nextjs';
+
+export async function register() {
+  // No other `await` before this line.
+  if (process.env.NEXT_RUNTIME === 'nodejs') await import('./sentry.server.config');
+  if (process.env.NEXT_RUNTIME === 'edge') await import('./sentry.edge.config');
+}
+export const onRequestError = Sentry.captureRequestError;
+```
+
+The order matters on a serverless cold start. Next does not wait for `register()` before
+the first request, so each `await` before `Sentry.init` is a gap in which a route can run
+with no Sentry client: its `captureException` is lost, and only the synthetic error arrives.
+An `await` between `Sentry.init` and the install loses the `console.error` of that request.
+
+- Each request gets a record. When the response finishes: status 500 or more and no
+  error event captured yet sends the last remembered error (else a synthetic
+  `HandledServerError: HTTP <status> <METHOD> <route template>`) at level `error`,
+  and the other distinct remembered errors as warnings, 3 reports at most. Status
+  below 400 sends up to 3 distinct remembered errors as warnings. 4xx sends nothing.
+  An error captured earlier in the request (a minor one, a level other than `error`) does not hide the real cause:
+  the remembered errors still go as warnings. A real Error wins over a text-only log as
+  the main error. A client that leaves (no `finish`) settles on `close`. `/_next` and
+  `/_vercel` are ignored. The query, body, headers and raw ids never
+  leave: the route is a template (`/api/weeks/:id/close`).
+- What `console.error` remembers: Error objects (also one level inside a plain
+  object such as `{ err }`), error-shaped objects (only `message` and `code`, for
+  example a Supabase error) and, when the call has no error at all, its first string
+  argument as an Error named `LoggedError`. Text goes through the shared redaction
+  and is cut to 300 characters; every other argument is never read. Free text can hold
+  names, so a text-only log of an answer below 400 is not sent unless you set
+  `reportTextLogs: true`. Output is
+  unchanged and the hook never throws. Text alone is only reported inside a live
+  request. For a logger that skips `console` (pino), call `rememberError(err)`.
+- An error logged outside a request, or after the response finished, is reported
+  directly as a warning (with `waitUntil` when it exists). A late log of an Error that
+  Sentry already took is skipped, and a later event for an Error this module sent is
+  dropped, so nothing is sent twice.
+- The `preprocessEvent` hook of the SDK client (it runs inside `captureException`)
+  marks the request as reported when an `error` or `fatal` exception event is captured
+  in it (`onRequestError`, a route wrapper, a manual `captureException`), and marks the
+  Error as sent. It never drops an event: when in doubt a duplicate is sent. An SDK
+  without that hook gets an event processor that marks later. A request that began
+  before the install has no record: its logs wait `lateErrorDelayMs` like a log after
+  the response. Its 5xx always sends the synthetic event (see the limits below).
+- `ECONNRESET` and `EPIPE` are real causes when they come from an upstream or the
+  database. They are ignored only in a request whose client left. The same rule holds
+  for an `AbortError` or `ResponseAborted` of `req.signal` and for an `EPIPE` logged after
+  `close`: expected only when the client left. An abort from your own timeout on a live
+  request is reported.
+- Text-only logs are never extra warnings on a 5xx that has a real Error, unless
+  `reportTextLogs: true`. Text is the cause only when there is no Error.
+- The level of a capture is read from the event, the capture context (object or Scope),
+  then the current and isolation scope. A callback form (`captureException(e, s =>
+  s.setLevel('warning'))`) is never run twice: its level is known only at
+  `beforeSendEvent`, and until then a 5xx may add one duplicate error-level event
+  instead of losing it. A 5xx always has one error-level event, within the limits below
+  (`ignore`, and one error per key per 60 s per instance).
+- Limits of what Sentry does after the module marked an event: `beforeSend`,
+  `ignoreErrors` or a processor that drops the captured error drop it after the mark, so
+  the 5xx sends nothing more. The same
+  is true for `sampleRate` below 1: the SDK samples after the mark, so a sampled-out
+  exception leaves its 5xx with no event. Keep `sampleRate` at 1 for errors. Drop rules
+  belong in `ignore` of this module.
+- With HTTP/1.1 pipelining (several requests on one socket) the second event can carry
+  the URL of the first request. Browsers and proxies do not pipeline.
+- A request that began before the install has no record (on a serverless cold start this
+  is often the first request of an instance). Its logs wait `lateErrorDelayMs` and go as
+  warnings; a `console.error(err)` followed by a 500 gives the synthetic error plus that
+  warning, because the log cannot be tied to the request. A 5xx of a request without a
+  record sends the synthetic error-level event (subject to `ignore` and the 60 s limit), even
+  when something was captured meanwhile: a cold throw or a cold capture followed by a 500 can
+  give one duplicate (it does on Vercel), never a loss by this module. A cold `console.error(err)` followed by a 4xx sends a warning; a
+  warm one sends nothing.
+- The route template keeps segments made of plain words (`cuentas-por-pagar`,
+  `corte_de_caja`, `corteDeCaja`, `v1`) so two static routes never share a key. It masks
+  what looks like an id or a token: digits, UUIDs, hex, mixed or high-entropy strings,
+  emails, `%` and `@`, and everything after a `tokenRoutePrefixes` prefix. A name inside a
+  slug (`/clientes/juan-perez-lopez`) is not found by this check: list the code words in
+  `staticSegments` (every other segment becomes `:id`) and the token routes in
+  `tokenRoutePrefixes`. Every route with a secret token in its path must be in
+  `tokenRoutePrefixes`: a short random token can look like a plain word.
+- Limits per instance: errors once per 60 s per key, warnings once per 60 minutes per
+  key (bounded maps). A repeat of the same failure in that time sends no new event, so the
+  number of events is not the number of 5xx answers. The key holds the cause (name and a stable, redacted message),
+  so two different failures of one route are two issues.
+- Next control flow (`NEXT_REDIRECT`, `NEXT_NOT_FOUND`, `DYNAMIC_SERVER_USAGE` and
+  similar digests), `AbortError` and client disconnects are not errors.
+- After any capture the function stays alive to flush. Pass `getWaitUntil` so the
+  module reads the platform `waitUntil` at finish time (the request context does not
+  exist at install time). Without it the module just flushes. On Vercel:
+  `getWaitUntil: () => { const c = globalThis[Symbol.for('@vercel/request-context')]?.get?.(); return c?.waitUntil?.bind(c); }`.
+- Every capture passes its own level, tags and fingerprint in its capture context, so
+  nothing leaks to the next event.
+
+`@partrunner-ai/api-core/observability/client` is browser-safe (no `node:` import).
+
+```ts
+// instrumentation-client.ts
+import * as Sentry from '@sentry/nextjs';
+import {
+  createUnexpectedErrorReporter,
+  installApiJsonParseCapture,
+} from '@partrunner-ai/api-core/observability/client';
+
+export const reporter = createUnexpectedErrorReporter({
+  sentry: { captureException: Sentry.captureException }, // or () => lazySdk, or { capture }
+});
+installApiJsonParseCapture({ reporter });
+```
+
+Pass the one function, not the whole `Sentry` namespace: the namespace keeps every SDK export
+in the browser bundle (about +114 KB gzip in FDS).
+
+```ts
+// a screen
+try { await save(); } catch (error) { reporter.reportUnexpected(error, { scope: 'weeks' }); /* show the message */ }
+```
+
+- `reportUnexpected` is the first statement of a catch block. It reports only
+  `TypeError`, `SyntaxError`, `RangeError`, `ReferenceError` and zod errors, as a handled
+  warning. It ignores network failures (`Failed to fetch`, `Load failed`,
+  `NetworkError when attempting…`, `cancelled`), `AbortError` and every other error
+  class, so our own business errors never reach Sentry. One report per key per 60 s,
+  20 per page load; it never throws. Pass a getter (`sentry: () => sdk`) or a `capture`
+  function when the SDK loads lazily: calls made before it is ready wait in a queue of 20
+  (`reporter.flushPending()` sends them).
+- `installApiJsonParseCapture` reports a same-origin `/api/` answer with a 2xx status
+  whose `Response.json()` fails with a `SyntaxError`:
+  `API answer is not JSON: <METHOD if known> <route template> <status>`. The caller
+  gets the original rejection unchanged; aborts, empty 204 answers and other origins are
+  ignored; the body text is never read. A `SyntaxError` it reported is not reported again
+  by `reportUnexpected`. The `SyntaxError` of a 4xx answer, or of a redirect that ends outside
+  `/api/` (a login page), is expected: `reportUnexpected` ignores it too. A 404 or 405 page of
+  our own `/api/` is a missing route, so `reportUnexpected` reports it. The method is known because it wraps `fetch` to note it
+  (`trackFetchMethod: false` turns that off). It returns an uninstall function.
+
 Vercel Node functions built on `withHandler` report the exceptions that the
 500 envelope hides through `configureErrorReporter`. The reporter runs before
 the 500 is written, because Vercel can freeze a function once its response
