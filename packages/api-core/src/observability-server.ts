@@ -25,6 +25,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import dc from 'node:diagnostics_channel';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Socket } from 'node:net';
 import { scrubText, type UrlScrubOptions } from './errorReporting';
 import {
   CAPTURE_WINDOW_MS,
@@ -140,6 +141,8 @@ const MAX_REMEMBERED_ERRORS = 20;
 /** Reports of one request: the error plus warnings. */
 const MAX_REPORTS_PER_REQUEST = 3;
 const MAX_LOGGED_TEXT = 300;
+/** Captured errors that wait for their request without a record: only a cold start makes them. */
+const MAX_UNLINKED_CAPTURES = 50;
 const DEFAULT_IGNORED_PREFIXES: readonly string[] = ['/_vercel', '/_next'];
 const WARNING_WINDOW_MS = 60 * 60_000;
 const OWN_MECHANISMS = ['auto.http.handled-5xx', 'auto.http.logged-error'];
@@ -204,6 +207,57 @@ export function isIgnorableServerError(error: unknown): boolean {
   if (typeof code === 'string' && STREAM_CLOSE_CODES.has(code)) return true;
   if (typeof digest === 'string' && CONTROL_FLOW_DIGESTS.some(d => digest.startsWith(d))) return true;
   return typeof message === 'string' && CONTROL_FLOW_DIGESTS.some(d => message === d);
+}
+
+/**
+ * The whole text is a warning: `(node:4) [DEP0169] DeprecationWarning: …`, as Node prints it, or a
+ * warning's stack. A real cause can quote one on a later line.
+ */
+const PROCESS_WARNING_TEXT =
+  /^\(node:\d+\) (?:\[[^\]\s]+\] )?(?!UnhandledPromiseRejectionWarning)[^\s:]+: |^(?!UnhandledPromiseRejection)[A-Z]\w*Warning: /;
+
+/**
+ * A process warning (`MaxListenersExceededWarning`, `DeprecationWarning`). Node prints it through
+ * `console.error` in the context of whichever request triggered it: it is never the cause of a 5xx.
+ */
+function isProcessWarning(error: Error): boolean {
+  if (error.name === 'LoggedError') return PROCESS_WARNING_TEXT.test(error.message);
+  return /^\w*Warning$/.test(error.name) && error.name !== 'UnhandledPromiseRejectionWarning';
+}
+
+/** The open requests of each socket, with what to run when the client leaves. */
+const openRequests = new WeakMap<object, Map<object, () => void>>();
+
+/**
+ * Runs `onClose` when the socket closes before `unwatchClose`. One listener for each socket, shared by
+ * its keep-alive requests and by every install: a listener on the response would count against the 10
+ * that the app and its framework may add there.
+ */
+function watchClose(socket: Socket, request: object, onClose: () => void): void {
+  let open = openRequests.get(socket);
+  if (!open) {
+    const requests = new Map<object, () => void>();
+    open = requests;
+    openRequests.set(socket, requests);
+    socket.once('close', () => {
+      const left = [...requests.values()];
+      requests.clear();
+      for (const run of left) run();
+    });
+  }
+  open.set(request, onClose);
+}
+
+function unwatchClose(request: IncomingMessage): void {
+  if (request.socket) openRequests.get(request.socket)?.delete(request);
+}
+
+/** `GET /api/x`, without query: links a captured error to a request that has no record. */
+function requestKey(method: unknown, url: unknown): string | undefined {
+  if (typeof method !== 'string' || typeof url !== 'string' || url === '') return undefined;
+  // No `new URL`: it throws for `//`, and a request target can be anything.
+  const path = url.replace(/^https?:\/\/[^/?#]*/i, '').split(/[?#]/)[0];
+  return `${method.toUpperCase()} ${path || '/'}`;
 }
 
 /** An Error named `LoggedError` that carries redacted, shortened text. */
@@ -382,6 +436,29 @@ export function installServerErrorCapture(
     }
   };
 
+  /**
+   * Error-level events captured outside any record, by method and path. A request that began before
+   * the install takes its entry when it ends, so one captured error stops one synthetic event at most.
+   */
+  const capturedCold = new Set<string>();
+  const markCold = (): void => {
+    type ScopeData = {
+      contexts?: { nextjs?: { request_path?: unknown } };
+      sdkProcessingMetadata?: { normalizedRequest?: { method?: unknown; url?: unknown } };
+    };
+    let method: unknown;
+    let url: unknown;
+    for (const scope of [sentry.getCurrentScope?.(), sentry.getIsolationScope?.()]) {
+      const data = scope?.getScopeData?.() as ScopeData | undefined;
+      const request = data?.sdkProcessingMetadata?.normalizedRequest;
+      // `onRequestError` of Next gives the path in its own context, and only the method in the request.
+      url ??= data?.contexts?.nextjs?.request_path ?? request?.url;
+      method ??= request?.method;
+    }
+    const key = requestKey(method, url);
+    if (key && capturedCold.size < MAX_UNLINKED_CAPTURES) capturedCold.add(key);
+  };
+
   /** Hints of events whose level a callback decides later: the record waits for `beforeSendEvent`. */
   const pendingLevel = new WeakMap<object, RequestRecord>();
   const isErrorLevel = (level: unknown): boolean => level === undefined || level === 'error' || level === 'fatal';
@@ -421,8 +498,11 @@ export function installServerErrorCapture(
       if (capturing || own) return;
       const record = als.getStore();
       const { level, unknown } = effectiveLevel(event, hint);
-      // A request without a record (it began before the install) is never marked: its 5xx always sends.
-      if (!record) return;
+      if (!record) {
+        // The request began before the install. With no method and path its 5xx always sends.
+        if (!unknown && isErrorLevel(level)) markCold();
+        return;
+      }
       record.captured = true;
       if (unknown) {
         if (hint && typeof hint === 'object') pendingLevel.set(hint, record);
@@ -452,7 +532,7 @@ export function installServerErrorCapture(
     if (!active || inRemember) return;
     inRemember = true;
     try {
-      if (!(error instanceof Error) || isIgnorableServerError(error)) return;
+      if (!(error instanceof Error) || isIgnorableServerError(error) || isProcessWarning(error)) return;
       const record = als.getStore();
       // The client left: what its leaving causes (reset, broken pipe, abort) is expected.
       if (record?.disconnected && isClientLeftError(error)) return;
@@ -523,12 +603,14 @@ export function installServerErrorCapture(
 
   const onStart = (message: unknown): void => {
     try {
-      const { request, response } = message as { request?: object; response?: ServerResponse };
+      const { request, response } = message as { request?: IncomingMessage; response?: ServerResponse };
       if (!request) return;
       const record = newRecord();
       records.set(request, record);
-      // A client that leaves never fires `finish`: settle on `close` too (once: the record is deleted).
-      response?.once?.('close', () => settle(request as IncomingMessage, response, true));
+      // A client that leaves never fires `finish`: settle when the socket closes.
+      if (response && request.socket) {
+        watchClose(request.socket, request, () => settle(request, response, true));
+      }
       // The handler runs in this same execution context, right after this call.
       als.enterWith(record);
     } catch {
@@ -543,6 +625,10 @@ export function installServerErrorCapture(
       // A request that began before the install, or a second call after the first settle.
       if (!known && closedEarly) return;
       const record = known ?? newRecord();
+      if (!known) {
+        const key = requestKey(request.method, request.url);
+        if (key && capturedCold.delete(key)) record.reported = true;
+      }
       records.delete(request);
       record.finished = true;
       record.disconnected = closedEarly;
@@ -616,7 +702,9 @@ export function installServerErrorCapture(
 
   const onFinish = (message: unknown): void => {
     const { request, response } = message as { request?: IncomingMessage; response?: ServerResponse };
-    if (request && response) settle(request, response, false);
+    if (!request || !response) return;
+    unwatchClose(request);
+    settle(request, response, false);
   };
 
   dc.subscribe('http.server.request.start', onStart);

@@ -315,6 +315,23 @@ describe('installServerErrorCapture', () => {
     expect((sentry.captured[0]!.error as Error).name).toBe('HandledServerError');
   });
 
+  it('reports a 5xx whose start was missed and whose target is not a valid URL', async () => {
+    const sentry = fakeSentry();
+    await listen((_req, res) => {
+      handle = installServerErrorCapture({ sentry });
+      res.statusCode = 500;
+      res.end('x');
+    });
+    const { port } = server.address() as AddressInfo;
+    await new Promise<void>(resolve => {
+      http.get({ port, host: '127.0.0.1', path: '//', agent: false }, res => {
+        res.resume();
+        res.on('end', () => resolve());
+      });
+    });
+    expect(sentry.captured).toHaveLength(1);
+  });
+
   it('never changes a response, even when Sentry throws', async () => {
     const sentry = fakeSentry();
     sentry.captureException = () => {
@@ -582,6 +599,117 @@ describe('rules from the review', () => {
     expect(sentry.captured).toHaveLength(0);
     await get('/api/feature/1/run'); // GET: not listed
     expect(sentry.captured).toHaveLength(1);
+  });
+});
+
+describe('process warnings', () => {
+  it('adds no listener to a response and one to a socket, whatever the number of requests', async () => {
+    const counts: Array<{ response: number; socket: number }> = [];
+    const warnings: Error[] = [];
+    const onWarning = (warning: Error) => warnings.push(warning);
+    process.on('warning', onWarning);
+    const handler: Handler = (req, res) => {
+      counts.push({ response: res.listenerCount('close'), socket: req.socket.listenerCount('close') });
+      // The app and its framework may use the whole default limit of 10.
+      for (let i = 0; i < 10; i += 1) res.on('close', () => undefined);
+      res.end('x');
+    };
+    try {
+      await listen(handler);
+      await get('/api/a');
+      const plain = counts[0]!;
+      agent.destroy();
+      handle = installServerErrorCapture({ sentry: fakeSentry() });
+      for (let i = 0; i < 15; i += 1) await get('/api/a');
+      await tick();
+      expect(counts).toHaveLength(16);
+      for (const count of counts.slice(1)) {
+        expect(count).toEqual({ response: plain.response, socket: plain.socket + 1 });
+      }
+      expect(warnings.filter(w => w.name === 'MaxListenersExceededWarning')).toEqual([]);
+    } finally {
+      process.off('warning', onWarning);
+    }
+  });
+
+  it('still settles a request whose client left on a reused socket', async () => {
+    const sentry = fakeSentry();
+    handle = installServerErrorCapture({ sentry });
+    let leave: () => void = () => undefined;
+    await listen(async (req, res) => {
+      if (req.url === '/api/slow') {
+        console.error(new Error('failed before the client left'));
+        leave();
+        await tick(50);
+      }
+      res.end('x');
+    });
+    await get('/api/ok');
+    const request = http.get(`${base}/api/slow`, { agent });
+    request.on('error', () => undefined);
+    leave = () => request.destroy();
+    await tick(100);
+    expect(request.reusedSocket).toBe(true);
+    expect(sentry.captured.map(c => (c.error as Error).message)).toEqual(['failed before the client left']);
+  });
+
+  const warningText =
+    '(node:4) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 close listeners added to [ServerResponse]. (Use `node --trace-warnings ...` to show where the warning was created)';
+  const warning = Object.assign(new Error('Possible EventEmitter memory leak detected.'), {
+    name: 'MaxListenersExceededWarning',
+  });
+  it.each([
+    ['the text that Node prints', [warningText]],
+    ['a text with a code', ['(node:4) [DEP0169] DeprecationWarning: `url.parse()` is deprecated']],
+    ['the stack', ['MaxListenersExceededWarning: Possible EventEmitter memory leak detected.\n    at x']],
+    ['the warning object', ['process warning', warning]],
+  ])('never uses a process warning as the cause of a 5xx: %s', async (_name, args) => {
+    const sentry = fakeSentry();
+    handle = installServerErrorCapture({ sentry, reportTextLogs: true });
+    await listen((req, res) => {
+      if (req.url === '/api/cause') console.error('failed', { message: 'db is down', code: '08006' });
+      console.error(...args);
+      res.statusCode = req.url === '/api/fine' ? 200 : 500;
+      res.end('x');
+    });
+    await get('/api/silent');
+    await get('/api/cause');
+    await get('/api/fine');
+    expect(sentry.captured.map(c => (c.error as Error).message)).toEqual([
+      'HTTP 500 GET /api/silent',
+      'db is down (code 08006)',
+    ]);
+  });
+
+  it.each([
+    ['an error-shaped object', ['failed', { message: 'db is down\n(node:41) ExperimentalWarning: x', code: '08006' }]],
+    ['a text', ['db is down\n(node:41) ExperimentalWarning: x']],
+    ['a text on one line', ['db is down (node:41) ExperimentalWarning: x']],
+  ])('keeps a cause that quotes a process warning: %s', async (_name, args) => {
+    const sentry = fakeSentry();
+    handle = installServerErrorCapture({ sentry });
+    await listen((_req, res) => {
+      console.error(...args);
+      res.statusCode = 500;
+      res.end('x');
+    });
+    await get('/api/a');
+    expect((sentry.captured[0]?.error as Error).message).toContain('db is down');
+  });
+
+  it('keeps an unhandled rejection and a text that only talks about a warning', async () => {
+    const sentry = fakeSentry();
+    handle = installServerErrorCapture({ sentry });
+    await listen((req, res) => {
+      console.error(
+        req.url === '/api/a' ? '(node:4) UnhandledPromiseRejectionWarning: Error: boom' : 'Warning: the payment failed'
+      );
+      res.statusCode = 500;
+      res.end('x');
+    });
+    await get('/api/a');
+    await get('/api/b');
+    expect(sentry.captured.map(c => (c.error as Error).name)).toEqual(['LoggedError', 'LoggedError']);
   });
 });
 

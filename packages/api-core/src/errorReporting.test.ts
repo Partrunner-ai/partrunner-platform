@@ -1275,3 +1275,206 @@ describe('encoded slashes in token routes', () => {
     expect(sanitizePath(once)).toBe(once);
   });
 });
+
+describe('names of uploaded files in URLs', () => {
+  const host = 'https://abc.supabase.co';
+  const names = /juan|perez|p%C3%A9rez|brien|lopez|maria/i;
+
+  it.each([
+    ['/storage/v1/object/fleet-docs/Juan%20Perez%20INE.pdf', '/storage/v1/object/fleet-docs/[file].pdf'],
+    ['/storage/v1/object/public/docs/Juan Perez.PDF', '/storage/v1/object/public/docs/[file].pdf'],
+    ['/storage/v1/object/sign/docs/42/juan-perez/ine', '/storage/v1/object/sign/docs/[id]/[redacted]/[redacted]'],
+    ['/storage/v1/object/upload/sign/docs/juan.perez', '/storage/v1/object/upload/sign/docs/[redacted]'],
+    ['/storage/v1/object/info/docs/maria.jpg', '/storage/v1/object/info/docs/[file].jpg'],
+    ['/storage/v1/object/public/public/maria/a.png', '/storage/v1/object/public/public/[redacted]/[file].png'],
+    ['/storage/v1/render/image/public/fotos/maria.webp', '/storage/v1/render/image/public/fotos/[file].webp'],
+    ['/uploads/Juan%20O\'Brien%20(1).xlsx', '/uploads/[file].xlsx'],
+    ['/uploads/maria.pdf%20(1)', '/uploads/[file].pdf'],
+  ])('masks %s with and without the host, and twice gives the same', (raw, expected) => {
+    for (const origin of [host, '']) {
+      const once = sanitizeUrl(`${origin}${raw}?token=x`);
+      expect(once).toBe(`${origin}${expected}`);
+      expect(sanitizeUrl(once)).toBe(once);
+    }
+  });
+
+  it.each([
+    '/storage/v1/object/list/fleet-docs',
+    '/storage/v1/object/public/fleet-docs',
+    '/storage/v1/bucket/fleet-docs',
+    '/rest/v1/rpc/fn_portal_adoption_metrics',
+    '/api/chat.postMessage',
+    '/api/users.info',
+    '/v1.0/me/messages',
+    '/_next/static/chunks/main.js',
+    '/.well-known/openid-configuration',
+    '/orders.json',
+  ])('keeps the route %s', path => {
+    expect(sanitizeUrl(`${host}${path}`)).toBe(`${host}${path}`);
+  });
+
+  it.each([
+    "/a'/conductor/SecretTok'",
+    "/a'https://app.test/conductor/SecretTok'",
+    "https://h.test/a'app.partrunner.com/conductor/SecretTok'",
+    '/a"/conductor/SecretTok"',
+    'GET https://h.test/a(/conductor/SecretTok',
+    'https://h.test/x.pdf;https://h.test=/conductor/SecretTok',
+  ])('still masks a token route after a delimiter: %s', text => {
+    expect(scrubText(text)).not.toContain('SecretTok');
+  });
+
+  it.each([
+    ['https://h.test/uploads/Juan-Perez.pdf: 409', 'https://h.test/uploads/[file].pdf: 409'],
+    ['Failed (https://h.test/uploads/Juan-Perez.pdf)', 'Failed (https://h.test/uploads/[file].pdf)'],
+    ['Failed (/uploads/Juan-Perez.pdf).', 'Failed (/uploads/[file].pdf).'],
+    ['Missing https://h.test/uploads/Juan-Perez.pdf.', 'Missing https://h.test/uploads/[file].pdf.'],
+    ['h.test/uploads/Juan-Perez.PDF, retry', 'h.test/uploads/[file].pdf, retry'],
+    ['/uploads/Juan-Perez.pdf;v=Juan', '/uploads/[file].pdf'],
+    ["GET /uploads/O'Brien.pdf:", 'GET /uploads/[file].pdf:'],
+    ['https://h.test/uploads/Juan(1).pdf failed', 'https://h.test/uploads/[file].pdf failed'],
+  ])('masks a file name before punctuation: %s', (text, expected) => {
+    expect(scrubText(text)).toBe(expected);
+    expect(scrubText(expected)).toBe(expected);
+  });
+
+  it.each(['/api/chat.postMessage: 500', '(/static/main.js)', '/orders.json, retry', '/api/app.key.list: 404'])(
+    'keeps a route before punctuation: %s',
+    text => expect(scrubText(text)).toBe(text)
+  );
+
+  it('masks the folders of a storage key after a double slash or a quote', () => {
+    for (const route of ['//storage/v1/object/docs', '/storage//v1/object//docs']) {
+      const masked = `${host}${route}/[redacted]/[file].pdf`;
+      expect(sanitizeUrl(`${host}${route}/maria/a.pdf`)).toBe(masked);
+      expect(scrubText(`Failed: ${host}${route}/maria/a.pdf (409)`)).toBe(`Failed: ${masked} (409)`);
+    }
+    for (const clean of [sanitizeUrl, scrubText]) {
+      expect(clean('//storage/v1/object/docs/maria/a.pdf')).toBe(
+        'https://storage/v1/object/docs/[redacted]/[file].pdf'
+      );
+    }
+    expect(scrubText(`GET ${host}/storage/v1/object/docs/O'Brien/maria/ine?token=x`)).toBe(
+      `GET ${host}/storage/v1/object/docs/[redacted]/[redacted]/[redacted]`
+    );
+  });
+
+  it.each([
+    'https://h.test/a.pdf:Bearer SecretTok',
+    '/a.json.pdf:session: SecretTok',
+    '/storage/v1/object/docs/token= SecretTok',
+    'Bearer //storage/v1/object/public/docs/session: SecretTok',
+    `Unexpected token 't', "token=" is not valid JSON SecretTok`,
+  ])('never masks a key and leaves its value: %s', text => {
+    expect(scrubText(text)).not.toContain('SecretTok');
+  });
+
+  it('drops the query with the file name', () => {
+    expect(scrubText("https://h.test/O'Brien/token=x.pdf?SecretTok")).not.toContain('SecretTok');
+    expect(scrubText("/O'Brien/token=x.pdf#SecretTok")).not.toContain('SecretTok');
+  });
+
+  it('keeps the start of a very long path and drops the rest', () => {
+    const long = `/api/weeks/42/${'a/'.repeat(5000)}Juan.pdf`;
+    const out = sanitizePath(long);
+    expect(out.startsWith('/api/weeks/[id]/a/')).toBe(true);
+    expect(out.endsWith('/a/[redacted]')).toBe(true);
+    expect(out.length).toBeLessThan(4100);
+    expect(sanitizePath(`/${'x'.repeat(5000)}`)).toBe('/[redacted]');
+    expect(sanitizePath(`/conductor/${'x'.repeat(5000)}`)).toBe('/conductor/[redacted]');
+    expect(sanitizePath('/'.repeat(5000) + 'x')).toBe('/[redacted]');
+  });
+
+  // Generous limits: each case takes a few ms, and seconds when a pattern is quadratic.
+  it.each(['.pdf(', '.pdf)', '.pdf:', "'.", '/a', '/', '%0A.pdf ', '/storage/v1/object/a'])(
+    'stays fast on a long hostile path of %s',
+    unit => {
+      const started = performance.now();
+      for (const end of ['x', '%0Ax', '\nx']) {
+        const text = `/a${unit.repeat(Math.ceil(3980 / unit.length))}`.slice(0, 3980) + end;
+        scrubText(text);
+        const url = `/api/x/${unit.repeat(Math.ceil(256_000 / unit.length))}${end}`;
+        sanitizeUrl(url);
+        sanitizePath(url);
+        scrubEvent({
+          request: { url },
+          transaction: url,
+          breadcrumbs: Array.from({ length: 6 }, () => ({ data: { url } })),
+        });
+      }
+      expect(performance.now() - started).toBeLessThan(3000);
+    }
+  );
+
+  it('masks them in breadcrumbs, spans and messages, and keeps the host and the route', () => {
+    const path = "/storage/v1/object/docs/Juan%20O'Brien%20(1).pdf";
+    const url = `${host}${path}`;
+    const event = scrubEvent({
+      message: `Upload failed: ${host}/storage/v1/object/docs/Maria%20Lopez.pdf (409)`,
+      breadcrumbs: [{ category: 'fetch', data: { url, method: 'POST', status_code: 400 } }],
+      spans: [
+        {
+          description: `POST ${url}`,
+          data: { 'url.full': url, 'url.path': path, 'http.target': path, 'http.url': url, url },
+        },
+        { description: `GET ${path}` },
+      ],
+    });
+    expect(JSON.stringify(event)).not.toMatch(names);
+    expect(event.message).toBe(`Upload failed: ${host}/storage/v1/object/docs/[file].pdf (409)`);
+    expect(event.breadcrumbs?.[0]?.data?.url).toBe(`${host}/storage/v1/object/docs/[file].pdf`);
+    expect(event.spans?.[0]?.description).toBe(`POST ${host}/storage/v1/object/docs/[file].pdf`);
+    expect(event.spans?.[1]?.description).toBe('GET /storage/v1/object/docs/[file].pdf');
+  });
+});
+
+describe('the body piece in a JSON parse error', () => {
+  const parseError = (body: string): string => {
+    try {
+      JSON.parse(body);
+    } catch (error) {
+      return (error as Error).message;
+    }
+    throw new Error('valid JSON');
+  };
+
+  it.each([
+    'Juan Perez',
+    'Juan Perez no tiene una ruta asignada',
+    '{"id": 1, "x": Juan Perez, "y": 2, "z": 3}',
+    '{"id": 1, "nombre completo": Juan',
+    '"a", Juan "Perez" \n Juan Perez Juan Perez',
+  ])('is masked as this engine writes it: %s', body => {
+    const message = scrubText(`Error: ${parseError(body)}`);
+    expect(message).not.toMatch(/juan|perez|uan|nombre/i);
+    expect(scrubText(message)).toBe(message);
+  });
+
+  it.each([
+    [`Unexpected token 'J', "Juan Perez"... is not valid JSON`, `Unexpected token 'J', "[redacted]"... is not valid JSON`],
+    [`Unexpected token 'J', ..."x": Juan Pe"... is not valid JSON`, `Unexpected token 'J', ..."[redacted]"... is not valid JSON`],
+    [`"Juan Perez" is not valid JSON`, `"[redacted]" is not valid JSON`],
+    [`Unexpected token 'J', "Juan Pe`, `Unexpected token 'J', "[redacted]`],
+    [`Unexpected token '<', "<!DOCTYPE "... is not valid JSON`, `Unexpected token '<', "<!DOCTYPE[redacted]"... is not valid JSON`],
+    [`Unexpected token '<', "<html>Juan" is not valid JSON`, `Unexpected token '<', "<html[redacted]" is not valid JSON`],
+    [`JSON Parse error: Unexpected identifier "Juan"`, `JSON Parse error: Unexpected identifier "[redacted]"`],
+    [`"undefined" is not valid JSON`, `"undefined" is not valid JSON`],
+    [`"[object Object]" is not valid JSON`, `"[object Object]" is not valid JSON`],
+    [`In "weeks": Unexpected token 'J', "Juan" is not valid JSON; retry "now"`, `In "weeks": Unexpected token 'J', "[redacted]" is not valid JSON; retry "now"`],
+    ['Unexpected end of JSON input', 'Unexpected end of JSON input'],
+    [`Unexpected token ',' in "weeks"`, `Unexpected token ',' in "weeks"`],
+  ])('%s', (message, expected) => {
+    expect(scrubText(message)).toBe(expected);
+    expect(scrubText(expected)).toBe(expected);
+    expect(scrubEvent({ exception: { values: [{ type: 'SyntaxError', value: message }] } }).exception?.values?.[0]?.value).toBe(
+      expected
+    );
+  });
+
+  it('stays fast on hostile text', () => {
+    const started = performance.now();
+    for (const unit of ['"', '" is not valid JSON', `Unexpected token 'J', "`, `Unexpected token `, 'JSON Parse error: Unexpected identifier "'])
+      scrubText(unit.repeat(4000).slice(0, 3990));
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});

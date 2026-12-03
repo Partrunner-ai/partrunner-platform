@@ -140,7 +140,7 @@ describe('real @sentry/node, default integrations', () => {
     expect(sent[0]).toMatchObject({ type: 'HandledServerError', level: 'error', route: '/api/route' });
   });
 
-  it('2. a request that began before the install: the error and the synthetic 500 (a duplicate, no loss)', async () => {
+  it('2. a request that began before the install: an error captured in it stops the synthetic 500', async () => {
     console.error = () => {};
     await run(async (_req, res) => {
       handle = installServerErrorCapture({ sentry: Sentry, lateErrorDelayMs: 40 }); // the request already started
@@ -152,7 +152,7 @@ describe('real @sentry/node, default integrations', () => {
       res.statusCode = 500;
       res.end('x');
     });
-    expect(sent.map(e => `${e.value} [${e.level}]`).sort()).toEqual(['HTTP 500 GET /api/route [error]', 'cold throw [error]']);
+    expect(sent.map(e => `${e.value} [${e.level}]`)).toEqual(['cold throw [error]']);
   });
 
   it('3. a client that leaves: the remembered error is sent as a warning', async () => {
@@ -352,11 +352,11 @@ describe('real @sentry/node, default integrations', () => {
       expect(errorLevel().length).toBeGreaterThanOrEqual(1);
     });
 
-    it('an error-level capture, then a 500, sends it and the synthetic event', async () => {
+    it('an error-level capture, then a 500, sends it once, with no synthetic event', async () => {
       await cold(() => {
         Sentry.captureException(new Error('cold real'));
       });
-      expect(sent.map(e => `${e.value} [${e.level}]`).sort()).toEqual(['HTTP 500 GET /api/route [error]', 'cold real [error]']);
+      expect(sent.map(e => `${e.value} [${e.level}]`)).toEqual(['cold real [error]']);
     });
 
     it('an error-level capture with a callback, then a 500, sends it and the synthetic event', async () => {
@@ -366,15 +366,65 @@ describe('real @sentry/node, default integrations', () => {
       expect(sent.map(e => `${e.value} [${e.level}]`).sort()).toEqual(['HTTP 500 GET /api/route [error]', 'cold real [error]']);
     });
 
-    it('a thrown error captured by the SDK, then a 500, sends it and the synthetic event', async () => {
+    it('a thrown error captured as Next onRequestError does, then a 500, sends it once', async () => {
       await cold(() => {
         try {
           throw new Error('cold throw 2');
         } catch (e) {
-          Sentry.captureException(e);
+          // The isolation scope of a request that began before `Sentry.init` names no request.
+          Sentry.withIsolationScope(isolation => {
+            isolation.clear();
+            isolation.setSDKProcessingMetadata({ normalizedRequest: undefined });
+            Sentry.withScope(scope => {
+              scope.setSDKProcessingMetadata({ normalizedRequest: { headers: {}, method: 'GET' } });
+              scope.setContext('nextjs', { request_path: '/api/route?x=1' });
+              Sentry.captureException(e);
+            });
+          });
         }
       });
-      expect(sent.map(e => `${e.value} [${e.level}]`).sort()).toEqual(['HTTP 500 GET /api/route [error]', 'cold throw 2 [error]']);
+      expect(sent.map(e => `${e.value} [${e.level}]`)).toEqual(['cold throw 2 [error]']);
+    });
+
+    it('an error captured with no request data, then a 500, keeps the synthetic event', async () => {
+      await cold(() => {
+        Sentry.withIsolationScope(isolation => {
+          isolation.setSDKProcessingMetadata({ normalizedRequest: undefined });
+          Sentry.captureException(new Error('cold unlinked'));
+        });
+      });
+      expect(sent.map(e => e.value).sort()).toEqual(['HTTP 500 GET /api/route', 'cold unlinked']);
+    });
+
+    it('one captured error stops the synthetic event of one request only', async () => {
+      let count = 0;
+      server = http.createServer((_req, res) => {
+        void (async () => {
+          count += 1;
+          const first = count === 1;
+          await tick(first ? 30 : 100); // both requests start before the install
+          if (first) {
+            console.error = () => {};
+            handle = installServerErrorCapture({ sentry: Sentry, lateErrorDelayMs: 40 });
+            Sentry.captureException(new Error('first real'));
+          }
+          res.statusCode = 500;
+          res.end('x');
+        })();
+      });
+      await new Promise<void>(resolve => server!.listen(0, '127.0.0.1', resolve));
+      const port = (server.address() as AddressInfo).port;
+      const get = () =>
+        new Promise<void>(resolve => {
+          http.get({ port, path: '/api/same', agent: false }, res => {
+            res.resume();
+            res.on('end', () => resolve());
+          });
+        });
+      await Promise.all([get(), get()]);
+      await tick(60);
+      await Sentry.flush(1000);
+      expect(sent.map(e => e.value).sort()).toEqual(['HTTP 500 GET /api/same', 'first real']);
     });
 
     it('console.error(err) and a 500 sends an error-level event', async () => {
