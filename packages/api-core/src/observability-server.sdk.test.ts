@@ -140,7 +140,7 @@ describe('real @sentry/node, default integrations', () => {
     expect(sent[0]).toMatchObject({ type: 'HandledServerError', level: 'error', route: '/api/route' });
   });
 
-  it('2. a request that began before the install: one event, as an error, no synthetic one', async () => {
+  it('2. a request that began before the install: the error and the synthetic 500 (a duplicate, no loss)', async () => {
     console.error = () => {};
     await run(async (_req, res) => {
       handle = installServerErrorCapture({ sentry: Sentry, lateErrorDelayMs: 40 }); // the request already started
@@ -152,7 +152,7 @@ describe('real @sentry/node, default integrations', () => {
       res.statusCode = 500;
       res.end('x');
     });
-    expect(sent.map(e => `${e.value} [${e.level}]`)).toEqual(['cold throw [error]']);
+    expect(sent.map(e => `${e.value} [${e.level}]`).sort()).toEqual(['HTTP 500 GET /api/route [error]', 'cold throw [error]']);
   });
 
   it('3. a client that leaves: the remembered error is sent as a warning', async () => {
@@ -352,21 +352,21 @@ describe('real @sentry/node, default integrations', () => {
       expect(errorLevel().length).toBeGreaterThanOrEqual(1);
     });
 
-    it('an error-level capture, then a 500, sends no synthetic event', async () => {
+    it('an error-level capture, then a 500, sends it and the synthetic event', async () => {
       await cold(() => {
         Sentry.captureException(new Error('cold real'));
       });
-      expect(sent.map(e => `${e.value} [${e.level}]`)).toEqual(['cold real [error]']);
+      expect(sent.map(e => `${e.value} [${e.level}]`).sort()).toEqual(['HTTP 500 GET /api/route [error]', 'cold real [error]']);
     });
 
-    it('an error-level capture with a callback, then a 500, sends no synthetic event', async () => {
+    it('an error-level capture with a callback, then a 500, sends it and the synthetic event', async () => {
       await cold(() => {
         Sentry.captureException(new Error('cold real'), scope => scope.setTag('a', 'b'));
       });
-      expect(sent.map(e => `${e.value} [${e.level}]`)).toEqual(['cold real [error]']);
+      expect(sent.map(e => `${e.value} [${e.level}]`).sort()).toEqual(['HTTP 500 GET /api/route [error]', 'cold real [error]']);
     });
 
-    it('a thrown error captured by the SDK, then a 500, sends one event', async () => {
+    it('a thrown error captured by the SDK, then a 500, sends it and the synthetic event', async () => {
       await cold(() => {
         try {
           throw new Error('cold throw 2');
@@ -374,7 +374,7 @@ describe('real @sentry/node, default integrations', () => {
           Sentry.captureException(e);
         }
       });
-      expect(sent.map(e => `${e.value} [${e.level}]`)).toEqual(['cold throw 2 [error]']);
+      expect(sent.map(e => `${e.value} [${e.level}]`).sort()).toEqual(['HTTP 500 GET /api/route [error]', 'cold throw 2 [error]']);
     });
 
     it('console.error(err) and a 500 sends an error-level event', async () => {
@@ -384,7 +384,8 @@ describe('real @sentry/node, default integrations', () => {
       expect(errorLevel().length).toBeGreaterThanOrEqual(1);
     });
 
-    it('two cold requests at once, only one captures: the other still gets an error-level event', async () => {
+    /** Two cold requests in flight: A (install, captures) and B (silent 500). B must always get an error-level event. */
+    const twoCold = async (a: (res: http.ServerResponse) => Promise<void>, aStatus = 200, b?: () => void, bValue = 'HTTP 500 GET /api/b') => {
       const get = (port: number, path: string) =>
         new Promise<void>(resolve => {
           http.get({ port, path, agent: false }, res => {
@@ -394,28 +395,69 @@ describe('real @sentry/node, default integrations', () => {
         });
       server = http.createServer((req, res) => {
         void (async () => {
-          if (req.url === '/api/first') {
+          if (req.url === '/api/a') {
             console.error = () => {};
             handle = installServerErrorCapture({ sentry: Sentry, lateErrorDelayMs: 40 });
             await tick(5);
-            Sentry.captureException(new Error('cold real'));
-            await tick(60);
+            await a(res);
+            res.statusCode = aStatus;
+            res.end('x');
           } else {
-            await tick(100);
+            await tick(150);
+            b?.();
+            res.statusCode = 500;
+            res.end('x');
           }
-          res.statusCode = 500;
-          res.end('x');
         })();
       });
       await new Promise<void>(resolve => server!.listen(0, '127.0.0.1', resolve));
       const port = (server.address() as AddressInfo).port;
-      await Promise.all([get(port, '/api/first'), get(port, '/api/other')]);
+      await Promise.all([get(port, '/api/a'), get(port, '/api/b')]);
       await tick(120);
       await Sentry.flush(1000);
-      const values = sent.map(e => `${e.value} [${e.level}]`).sort();
-      // In doubt a duplicate is sent: the capture silences one response only.
-      expect(values).toContain('cold real [error]');
-      expect(values.filter(v => v.endsWith('[error]')).length).toBe(2);
+      expect(sent.some(e => e.level === 'error' && e.value === bValue)).toBe(true);
+    };
+
+    it('A handled capture + 200, B silent 500: B has an error-level event', async () => {
+      await twoCold(async () => {
+        Sentry.captureException(new Error('a handled'));
+        await tick(20);
+      });
+    });
+
+    it('A two captures + 500, B silent 500: B has an error-level event', async () => {
+      await twoCold(async () => {
+        Sentry.captureException(new Error('a one'));
+        Sentry.captureException(new Error('a two'));
+        await tick(20);
+      }, 500);
+    });
+
+    it('A capture that arrives late, B silent 500: B has an error-level event', async () => {
+      await twoCold(async res => {
+        res.statusCode = 200;
+        res.end('x');
+        await tick(30);
+        Sentry.captureException(new Error('a late'));
+        await tick(150);
+      });
+    });
+
+    it('B console.error + 500: B has an error-level event', async () => {
+      await twoCold(
+        async () => {
+          Sentry.captureException(new Error('a handled'));
+        },
+        200,
+        () => console.error(new Error('b logged')),
+        'b logged' // the real cause is the error-level event of B
+      );
+    });
+
+    it('an error-level capture during startup, then a cold 500, still sends the synthetic event', async () => {
+      Sentry.captureException(new Error('startup'));
+      await cold(() => {});
+      expect(sent.some(e => e.level === 'error' && e.value === 'HTTP 500 GET /api/route')).toBe(true);
     });
   });
 

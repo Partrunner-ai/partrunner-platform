@@ -142,8 +142,6 @@ const MAX_REPORTS_PER_REQUEST = 3;
 const MAX_LOGGED_TEXT = 300;
 const DEFAULT_IGNORED_PREFIXES: readonly string[] = ['/_vercel', '/_next'];
 const WARNING_WINDOW_MS = 60 * 60_000;
-/** A request that began before the install is silent for its synthetic event only this long after an unattributed capture. */
-const COLD_SILENCE_MS = 10_000;
 const OWN_MECHANISMS = ['auto.http.handled-5xx', 'auto.http.logged-error'];
 
 interface State {
@@ -333,13 +331,6 @@ export function installServerErrorCapture(
   /** True while this module is inside its own `captureException` call. */
   let capturing = false;
   /** When an exception event was captured with no request record (a request that began before install). */
-  /** Times of error-level captures made outside any record (a request that began before the install). Each silences one cold 5xx. */
-  const coldCaptures: number[] = [];
-  const noteColdCapture = (): void => {
-    const t = now();
-    while (coldCaptures.length > 0 && t - (coldCaptures[0] as number) >= COLD_SILENCE_MS) coldCaptures.shift();
-    if (coldCaptures.length < 50) coldCaptures.push(t);
-  };
   const causeKey = (error: Error): string => `${error.name}|${stableMessage(error.message, scrub)}`;
   const routeOptions = { ...scrub, staticSegments };
 
@@ -393,7 +384,7 @@ export function installServerErrorCapture(
   };
 
   /** Hints of events whose level a callback decides later: the record waits for `beforeSendEvent`. */
-  const pendingLevel = new WeakMap<object, RequestRecord | null>();
+  const pendingLevel = new WeakMap<object, RequestRecord>();
   const isErrorLevel = (level: unknown): boolean => level === undefined || level === 'error' || level === 'fatal';
 
   /**
@@ -431,13 +422,8 @@ export function installServerErrorCapture(
       if (capturing || own) return;
       const record = als.getStore();
       const { level, unknown } = effectiveLevel(event, hint);
-      if (!record) {
-        // Only an error-level capture may silence a cold 5xx; a warning never does.
-        if (unknown) {
-          if (hint && typeof hint === 'object') pendingLevel.set(hint, null);
-        } else if (isErrorLevel(level)) noteColdCapture();
-        return;
-      }
+      // A request without a record (it began before the install) is never marked: its 5xx always sends.
+      if (!record) return;
       record.captured = true;
       if (unknown) {
         if (hint && typeof hint === 'object') pendingLevel.set(hint, record);
@@ -453,12 +439,10 @@ export function installServerErrorCapture(
   const observeFinal = (event: ServerEventLike, hint: ServerEventHintLike): void => {
     try {
       if (!active || !hint || typeof hint !== 'object') return;
-      if (!pendingLevel.has(hint)) return;
       const record = pendingLevel.get(hint);
+      if (!record) return;
       pendingLevel.delete(hint);
-      if (!isErrorLevel(event?.level)) return;
-      if (record) record.reported = true;
-      else noteColdCapture();
+      if (isErrorLevel(event?.level)) record.reported = true;
     } catch {
       /* the observer only observes */
     }
@@ -597,14 +581,7 @@ export function installServerErrorCapture(
       if (status >= 500) {
         if (!isIgnoredResponse(ignore, method, route, status)) {
           let budget = MAX_REPORTS_PER_REQUEST;
-          let coldAlreadyReported = false;
-          if (!known) {
-            const t = now();
-            while (coldCaptures.length > 0 && t - (coldCaptures[0] as number) >= COLD_SILENCE_MS) coldCaptures.shift();
-            // One error-level capture silences one response, not every cold request.
-            coldAlreadyReported = coldCaptures.shift() !== undefined;
-          }
-          if (!record.reported && !coldAlreadyReported) {
+          if (!record.reported) {
             let primary = fresh[0];
             if (primary) fresh.shift();
             else {

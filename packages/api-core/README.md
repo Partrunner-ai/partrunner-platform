@@ -248,7 +248,7 @@ export const onRequestError = Sentry.captureRequestError;
   Error as sent. It never drops an event: when in doubt a duplicate is sent. An SDK
   without that hook gets an event processor that marks later. A request that began
   before the install has no record: its logs wait `lateErrorDelayMs` like a log after
-  the response, and no synthetic 5xx is sent if an exception was captured meanwhile.
+  the response. Its 5xx always sends the synthetic event (see the limits below).
 - `ECONNRESET` and `EPIPE` are real causes when they come from an upstream or the
   database. They are ignored only in a request whose client left. The same rule holds
   for an `AbortError` or `ResponseAborted` of `req.signal` and for an `EPIPE` logged after
@@ -272,10 +272,11 @@ export const onRequestError = Sentry.captureRequestError;
 - A request that began before the install has no record (on a serverless cold start this
   is often the first request of an instance). Its logs wait `lateErrorDelayMs` and go as
   warnings; a `console.error(err)` followed by a 500 gives the synthetic error plus that
-  warning, because the log cannot be tied to the request. Only an error-level capture made
-  outside any record (event, context or final level) silences a cold 5xx, and each such
-  capture silences one response, for 10 s at most. A warning never does. In doubt a
-  duplicate is sent: a 5xx always has an error-level event.
+  warning, because the log cannot be tied to the request. A 5xx of a request without a
+  record always sends the synthetic error-level event, even when something was captured
+  meanwhile: a cold throw or a cold capture followed by a 500 may give one duplicate, never
+  a loss by this module. A cold `console.error(err)` followed by a 4xx sends a warning; a
+  warm one sends nothing.
 - The route template keeps segments made of plain words (`cuentas-por-pagar`,
   `corte_de_caja`, `corteDeCaja`, `v1`) so two static routes never share a key. It masks
   what looks like an id or a token: digits, UUIDs, hex, mixed or high-entropy strings,
