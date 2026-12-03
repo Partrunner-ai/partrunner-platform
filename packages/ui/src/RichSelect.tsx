@@ -714,7 +714,18 @@ export const RichSelectSearch = forwardRef<HTMLInputElement, RichSelectSearchPro
     ref,
   ) {
     const context = useRichSelectContext('RichSelectSearch');
+    // The query this search last reported. It mounts when the list opens, with the query
+    // the root holds then: empty, or the letter typed on a closed trigger. That seeded
+    // letter did not come through `handleChange`, so it is reported once here. A query the
+    // person types is stored first, so the effect never reports it twice.
+    const notified = useRef('');
+    useEffect(() => {
+      if (context.query === notified.current) return;
+      notified.current = context.query;
+      onQueryChange?.(context.query);
+    }, [context.query, onQueryChange]);
     const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+      notified.current = event.target.value;
       context.setQuery(event.target.value);
       onQueryChange?.(event.target.value);
     };

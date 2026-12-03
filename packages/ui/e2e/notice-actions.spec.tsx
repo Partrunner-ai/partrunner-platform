@@ -111,3 +111,37 @@ test('before and after screenshots', async ({ mount, page }) => {
   await view.update(<NoticeActions before dark />);
   await page.locator('main').screenshot({ path: `${shots}/notice-before-dark.png` });
 });
+
+test('a multi-line notice with actions is its text plus 14px (md) or 12px (sm) of padding on each side', async ({
+  mount,
+  page,
+}) => {
+  await mount(<NoticeActions />);
+  for (const [id, padding] of [
+    ['md-title-body', 14],
+    ['sm-title-body', 12],
+  ] as const) {
+    const notice = page.getByTestId(id);
+    const box = (await notice.boundingBox())!;
+    const body = (await notice.locator('.pr-notice__body').boundingBox())!;
+    // 2.11 had 12px (md) and 8px (sm): +4px and +8px in total.
+    expect(box.height, id).toBeCloseTo(body.height + 2 * padding + 2, 0);
+    const line = await firstLine(notice);
+    const button = (await notice.getByRole('button').boundingBox())!;
+    expect(Math.abs(centre(button) - centre(line)), id).toBeLessThanOrEqual(1);
+  }
+});
+
+test('a 48px action in a one-line notice grows the notice and stays clear of the border', async ({
+  mount,
+  page,
+}) => {
+  await mount(<NoticeActions />);
+  const notice = page.getByTestId('md-lg-button');
+  const box = (await notice.boundingBox())!;
+  const button = (await notice.getByRole('button').boundingBox())!;
+  expect(button.height).toBe(48);
+  expect(box.height).toBeGreaterThanOrEqual(48 + 2 + 2 * 3);
+  expect(button.y - box.y).toBeGreaterThanOrEqual(3);
+  expect(box.y + box.height - (button.y + button.height)).toBeGreaterThanOrEqual(3);
+});

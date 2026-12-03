@@ -32,7 +32,8 @@ export interface StatTileProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onS
   /**
    * Keeps the label on one line and ends it with an ellipsis. When `label` is a
    * string it is also the `title` of the label, so the full text stays reachable.
-   * Default false; the `display` variant always truncates.
+   * The label does not contribute to the tile's width, so use it in a `StatTileGrid` or a
+   * sized parent. Default false; the `display` variant always truncates.
    */
   truncateLabel?: boolean;
   /** Figure style. Default `'default'`; `'display'` is the large Bebas figure. */

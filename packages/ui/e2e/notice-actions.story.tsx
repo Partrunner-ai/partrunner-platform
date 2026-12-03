@@ -100,6 +100,31 @@ export function NoticeActions({
       >
         Hay un borrador sin publicar.
       </Notice>
+      <Notice
+        data-testid="md-lg-button"
+        tone="info"
+        actions={
+          <Button type="button" variant="outline" size="lg">
+            Abrir reporte
+          </Button>
+        }
+      >
+        Hay un reporte nuevo.
+      </Notice>
+      <Notice
+        data-testid="sm-title-body"
+        tone="info"
+        size="sm"
+        title="Pago retenido"
+        actions={
+          <Button type="button" variant="outline" size="sm">
+            Ver detalle
+          </Button>
+        }
+      >
+        Falta la constancia de situación fiscal vigente. Cuando la flota la suba, Finanzas libera
+        el pago en la siguiente corrida y el aviso desaparece de esta página.
+      </Notice>
       <Notice data-testid="no-actions" tone="info" size="sm">
         Sin acciones: este aviso no cambia.
       </Notice>

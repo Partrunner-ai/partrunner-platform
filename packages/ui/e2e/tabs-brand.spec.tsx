@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
-import { TabsBrand } from './tabs-brand.story';
+import { TabsBrand, TabsDefaultIcon } from './tabs-brand.story';
 
 type Rgb = [number, number, number];
 
@@ -136,4 +136,13 @@ test('reduced motion turns the tab transition off', async ({ mount, page }) => {
     .first()
     .evaluate((node) => getComputedStyle(node).transitionDuration);
   expect(duration.split(',').every((part) => parseFloat(part) === 0)).toBe(true);
+});
+
+test('a bare 24x24 icon in a default or line tab keeps its size', async ({ mount, page }) => {
+  await mount(<TabsDefaultIcon />);
+  for (const name of ['Predeterminado', 'Línea']) {
+    const icon = page.getByRole('tablist', { name }).locator('svg').first();
+    const box = (await icon.boundingBox())!;
+    expect([box.width, box.height], name).toEqual([24, 24]);
+  }
 });

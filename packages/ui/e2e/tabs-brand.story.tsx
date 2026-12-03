@@ -2,6 +2,24 @@ import { Building2, Eye, GanttChart, LayoutGrid, Save, Users } from 'lucide-reac
 import { useState } from 'react';
 import { SegmentedControl, Tabs, TabsContent, TabsList, TabsTrigger } from '../src';
 
+/** A default md and a line list with a bare 24x24 icon: the icon keeps its size. */
+export function TabsDefaultIcon() {
+  return (
+    <main style={{ display: 'grid', gap: 12, padding: 24 }}>
+      <Tabs defaultValue="a">
+        <TabsList aria-label="Predeterminado">
+          <TabsTrigger value="a"><Users aria-hidden />Flotas</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <Tabs defaultValue="a">
+        <TabsList variant="line" aria-label="Línea">
+          <TabsTrigger value="a"><Users aria-hidden />Flotas</TabsTrigger>
+        </TabsList>
+      </Tabs>
+    </main>
+  );
+}
+
 const caption = { margin: 0, fontSize: 12, color: 'var(--pr-fg-muted)' } as const;
 
 /** The brand SegmentedControl that Ventas uses to switch views, beside the brand Tabs. */

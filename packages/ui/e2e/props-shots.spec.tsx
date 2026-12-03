@@ -44,6 +44,24 @@ for (const dark of [false, true]) {
     await shoot(page, 'tablerow-subtle-sticky');
   });
 
+  for (const sticky of [false, true]) {
+    test(`TableRow subtle keeps its fill on an even and an odd ledger row${sticky ? ', sticky first column' : ''} (${mode})`, async ({
+      mount,
+      page,
+    }) => {
+      await mount(<PropsShot item={sticky ? 'subtle-ledger-sticky' : 'subtle-ledger'} dark={dark} />);
+      for (const cell of ['td:first-child', 'td:last-child']) {
+        const bg = async (n: number) =>
+          page.getByTestId(`ledger-${n}`).locator(cell).evaluate((node) => getComputedStyle(node).backgroundColor);
+        const [r1, r2, r3, r4, r5, r6] = [await bg(1), await bg(2), await bg(3), await bg(4), await bg(5), await bg(6)];
+        // Even subtle (2) and odd subtle (5) share one fill, unlike the plain, striped and neighbouring rows.
+        expect(r2, cell).toBe(r5);
+        for (const other of [r1, r3, r4, r6]) expect(r2, cell).not.toBe(other);
+        expect(r4, cell).not.toBe(r3);
+      }
+    });
+  }
+
   test(`TableFrame without a header vs with a title (${mode})`, async ({ mount, page }) => {
     await mount(<PropsShot item="frames" dark={dark} />);
     await shoot(page, 'tableframe-headerless-vs-titled');

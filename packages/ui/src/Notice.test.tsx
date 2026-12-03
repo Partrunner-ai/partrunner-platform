@@ -69,4 +69,19 @@ describe('Notice', () => {
     rerender(<Notice size="sm">No pudimos cargar la cobertura.</Notice>);
     expect(getByRole('status').className).not.toContain('pr-notice--has-actions');
   });
+
+  it('treats false, null, undefined and an empty string as no actions', () => {
+    for (const none of [false, null, undefined, ''] as const) {
+      const { getByRole, container, unmount } = render(<Notice actions={none}>Aviso.</Notice>);
+      expect(getByRole('status').className).not.toContain('pr-notice--has-actions');
+      expect(container.querySelector('.pr-notice__actions')).toBeNull();
+      unmount();
+    }
+    const cond = false as boolean;
+    const { getByRole, container } = render(
+      <Notice actions={cond && <button type="button">Reintentar</button>}>Aviso.</Notice>,
+    );
+    expect(getByRole('status').className).not.toContain('pr-notice--has-actions');
+    expect(container.querySelector('.pr-notice__actions')).toBeNull();
+  });
 });

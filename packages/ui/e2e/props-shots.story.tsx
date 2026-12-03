@@ -19,6 +19,8 @@ type Item =
   | 'chips-invalid'
   | 'subtle-row'
   | 'subtle-sticky'
+  | 'subtle-ledger'
+  | 'subtle-ledger-sticky'
   | 'frames'
   | 'stat-truncate'
   | 'icon-button-sizes'
@@ -91,6 +93,30 @@ function Body({ item }: { item: Item }) {
       return (
         <Table aria-label="Rutas con totales">
           {rows}
+        </Table>
+      );
+    case 'subtle-ledger':
+    case 'subtle-ledger-sticky':
+      return (
+        <Table
+          aria-label="Libro con totales"
+          density="ledger"
+          stickyFirstColumn={item === 'subtle-ledger-sticky'}
+        >
+          <TableHeader>
+            <TableRow>
+              <TableHead>Ruta</TableHead>
+              <TableHead>Cliente</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <TableRow key={n} tone={n === 2 || n === 5 ? 'subtle' : 'default'} data-testid={`ledger-${n}`}>
+                <TableCell>ROUTE-00{n}</TableCell>
+                <TableCell>Cliente {n}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
         </Table>
       );
     case 'subtle-sticky':

@@ -56,6 +56,8 @@ export const Notice = forwardRef<HTMLDivElement, NoticeProps>(function Notice(
   },
   ref,
 ) {
+  // `cond && <Button/>` gives `false`, and a render prop may give an empty string: no actions.
+  const hasActions = actions != null && actions !== false && actions !== '';
   const ToneIcon = TONE_ICON[tone];
   const iconNode = icon === false ? null : (icon ?? <ToneIcon size={size === 'sm' ? 16 : 18} aria-hidden />);
   return (
@@ -68,7 +70,7 @@ export const Notice = forwardRef<HTMLDivElement, NoticeProps>(function Notice(
         'pr-notice',
         `pr-notice--${tone}`,
         `pr-notice--${size}`,
-        actions != null ? 'pr-notice--has-actions' : null,
+        hasActions ? 'pr-notice--has-actions' : null,
         className,
       ]
         .filter(Boolean)
@@ -81,7 +83,7 @@ export const Notice = forwardRef<HTMLDivElement, NoticeProps>(function Notice(
           <div className="pr-notice__text">{children}</div>
         ) : null}
       </div>
-      {actions != null ? <div className="pr-notice__actions">{actions}</div> : null}
+      {hasActions ? <div className="pr-notice__actions">{actions}</div> : null}
       {onDismiss ? (
         <IconButton
           className="pr-notice__dismiss"

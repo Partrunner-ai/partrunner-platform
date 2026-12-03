@@ -368,8 +368,10 @@ Do not store class names in a map.
   darker than body rows in light, lighter in dark; opaque, so it also fills a sticky first column).
   Clickable hover and selected rows win over it. `EmptyState titleAs="h2" | "h3" | "h4"` makes the title a real heading (default `p`).
   `StatTile truncateLabel` keeps the label on one line with an ellipsis and a `title` with the full
-  text. `IconButton iconSize={n}` sets the icon size in px (default 18). A `TableFrame` with no title,
-  description or actions has no empty band above the rows.
+  text; the label does not set the tile's width, so use it in a `StatTileGrid` or a sized parent.
+  `IconButton iconSize={n}` sets the icon size in px (default 18). A `TableFrame` with no title,
+  description or actions has no empty band above the rows: it pulls its rows up by `--pr-card-pad`,
+  so do not remove the card padding of that frame with a class or a style.
 - The compact variants are for a dense desktop list (a status row above a table, a view switch in
   its toolbar). Their hit area stays 40px; only the visible part is smaller.
   - `FilterChip size="compact"` is a 28px pill with 11px text. When it is active, a chip with a
@@ -428,9 +430,13 @@ Do not store class names in a map.
   in light and dark). `size="compact"` (default `md`) gives 32px tabs on a 40px list, as tall as
   `SegmentedControl size="compact"`; the hit area stays 40px. It works with `default` and `brand`;
   `line` keeps its size. Put an icon as a child before the text (`<Truck aria-hidden />Flotas`):
-  a bare 24x24 lucide icon is 16px (14px in `compact`), the same rule as `Button icon`.
+  in a `brand` or `compact` list a bare 24x24 lucide icon is 16px (14px in `compact`), the same
+  rule as `Button icon`; a `default` or `line` list keeps its icons as before.
 - `Notice actions` sit on the first line of the text from 640px up: the action row is centred on
-  the title (or on the only line), so a one-line notice is not taller than its text. Do not add
+  the title (or on the only line), so a one-line notice is not taller than its text: md goes
+  from 66 to 50px and sm from 58 to 46px. The block padding with actions is now 14px (md) and
+  12px (sm), was 12 and 8: a multi-line notice with actions is 4px (md) or 8px (sm) taller. A
+  48px action (`Button size="lg"`) grows the notice and keeps 5px from the border. Do not add
   a negative margin class (`-my-1`) to the button. Under 640px the actions wrap under the text.
 
 ## 4. Hierarchy and density

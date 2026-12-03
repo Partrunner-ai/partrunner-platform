@@ -1117,12 +1117,25 @@ describe('Tabs brand and compact, FileDropzone compact, Notice actions', () => {
     ).toContain('inset: -4px 0');
   });
 
-  it('sizes a bare trigger icon from a variable at (0,1,0)', () => {
-    expect(exactRule('.pr-tabs__list')).toContain('--pr-tabs-icon-size: 16px');
-    expect(css).toContain(
-      ".pr-tabs__trigger > :where(svg[width='24'][height='24']:not([class*='size-'])",
-    );
-    expect(exactRule('.pr-tabs__trigger > svg')).toContain('flex: none');
+  it('sizes a bare trigger icon from a variable at (0,1,0), only in brand and compact lists', () => {
+    expect(exactRule('.pr-tabs__list--brand')).toContain('--pr-tabs-icon-size: 16px');
+    const scope = ':where(.pr-tabs__list--brand, .pr-tabs__list--compact:not(.pr-tabs__list--line))';
+    expect(css).toContain(`${scope} .pr-tabs__trigger > :where(svg[width='24'][height='24']:not([class*='size-'])`);
+    expect(exactRule(`${scope} .pr-tabs__trigger > svg`)).toContain('flex: none');
+  });
+
+  it('adds a subtle ledger row rule after the stripe, before hover and selected', () => {
+    const subtle = '.pr-table--ledger tbody > .pr-table__row.pr-table__row--subtle > .pr-table__td';
+    expect(exactRule(subtle)).toContain('color-mix(in srgb, var(--pr-fg) 5%, var(--pr-surface))');
+    const at = (needle: string) => css.indexOf(needle);
+    expect(at(subtle)).toBeGreaterThan(at('.pr-table--ledger tbody > .pr-table__row:nth-child(even) > .pr-table__td'));
+    expect(at(subtle)).toBeLessThan(at(".pr-table--ledger tbody > .pr-table__row[data-state='selected'] > .pr-table__td,"));
+  });
+
+  it('contains the truncated StatTile label only, not the display variant', () => {
+    expect(exactRule('.pr-stat-tile--truncate-label .pr-stat-tile__label')).toContain('contain: inline-size');
+    expect(exactRule(`.pr-stat-tile--display .pr-stat-tile__label,
+.pr-stat-tile--truncate-label .pr-stat-tile__label`)).not.toContain('contain');
   });
 
   it('keeps the md FileDropzone and lays compact out as a 96px row', () => {
