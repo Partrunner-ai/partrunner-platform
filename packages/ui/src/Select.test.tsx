@@ -78,3 +78,22 @@ describe('Select', () => {
     expect(container.firstElementChild!.className).toContain('pr-select--block');
   });
 });
+
+describe('Select warning', () => {
+  it('describes a warning without alert role or aria-invalid; error wins', () => {
+    const { rerender } = render(<Select label="Tipo" options={OPTIONS} warning="Cambia el precio." />);
+    const el = screen.getByLabelText('Tipo');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(el.getAttribute('aria-invalid')).toBeNull();
+    expect(document.getElementById(el.getAttribute('aria-describedby')!)?.className).toContain(
+      'pr-field__message--warning',
+    );
+    rerender(<Select label="Tipo" options={OPTIONS} warning="Cambia el precio." error="Falta." />);
+    expect(screen.getByRole('alert').textContent).toBe('Falta.');
+  });
+
+  it('switches a bare select to the field path when only warning is set', () => {
+    const { container } = render(<Select aria-label="Tipo" options={OPTIONS} warning="Ojo." />);
+    expect(container.querySelector('.pr-field--warning')).not.toBeNull();
+  });
+});

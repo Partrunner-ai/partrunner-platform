@@ -29,6 +29,13 @@ export interface StatTileProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onS
   icon?: LucideIcon;
   /** Tone palette for the card wash and the icon chip. */
   tone?: StatTone;
+  /**
+   * Keeps the label on one line and ends it with an ellipsis. When `label` is a
+   * string it is also the `title` of the label, so the full text stays reachable.
+   * The label does not contribute to the tile's width, so use it in a `StatTileGrid` or a
+   * sized parent. Default false; the `display` variant always truncates.
+   */
+  truncateLabel?: boolean;
   /** Figure style. Default `'default'`; `'display'` is the large Bebas figure. */
   variant?: StatTileVariant;
   /**
@@ -98,7 +105,7 @@ export interface StatTileMarkupProps extends Omit<StatTileProps, 'icon'> {
  * @internal Not exported from the package entries.
  */
 export function renderStatTile(
-  { label, value, hint, icon, tone = 'neutral', variant = 'default', trendValue, trendUnit = '%', footer, onSelect, active = false, className, ...rest }: StatTileMarkupProps,
+  { label, value, hint, icon, tone = 'neutral', variant = 'default', truncateLabel = false, trendValue, trendUnit = '%', footer, onSelect, active = false, className, ...rest }: StatTileMarkupProps,
   ref?: Ref<HTMLDivElement>,
 ) {
   const showTrend = typeof trendValue === 'number' && Number.isFinite(trendValue);
@@ -111,6 +118,7 @@ export function renderStatTile(
     'pr-stat-tile',
     `pr-stat-tile--${tone}`,
     variant === 'display' ? 'pr-stat-tile--display' : null,
+    truncateLabel ? 'pr-stat-tile--truncate-label' : null,
     interactive ? 'pr-stat-tile--button' : null,
     interactive && active ? 'pr-stat-tile--active' : null,
     className,
@@ -124,7 +132,12 @@ export function renderStatTile(
     <>
       <Block className="pr-stat-tile__body">
         <Block className="pr-stat-tile__main">
-          <Text className="pr-stat-tile__label">{label}</Text>
+          <Text
+            className="pr-stat-tile__label"
+            title={truncateLabel && typeof label === 'string' ? label : undefined}
+          >
+            {label}
+          </Text>
           <Text className="pr-stat-tile__value">{value}</Text>
           {hint != null ? <Text className="pr-stat-tile__hint">{hint}</Text> : null}
         </Block>

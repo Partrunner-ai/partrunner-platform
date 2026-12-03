@@ -3,10 +3,12 @@ import {
   type HTMLAttributes,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
   type TableHTMLAttributes,
   type TdHTMLAttributes,
   type ThHTMLAttributes,
 } from 'react';
+import { EmptyState } from './Feedback';
 import type { TableDensity } from './Table';
 
 /** @internal The table modifier class for a density; `default` has none. */
@@ -38,6 +40,14 @@ export interface TableRootProps extends TableHTMLAttributes<HTMLTableElement> {
    * body loses that width. One table cannot drift from itself.
    */
   maxHeight?: number | string;
+  /**
+   * Pins the header row to the nearest scroll ancestor. Defaults to `true` when
+   * `maxHeight` is set, `false` otherwise. Set it with `overflow={false}` when the
+   * app owns the scroll box. With `overflow` on and no `maxHeight` the wrapper clips
+   * vertically (`overflow-y: hidden`), so sticky does nothing: use `overflow={false}`
+   * inside your scroll box, or `maxHeight`.
+   */
+  stickyHeader?: boolean;
   /** Drops the surrounding surface, for a table already inside a Card or a `TableFrame`. */
   bare?: boolean;
 }
@@ -51,6 +61,7 @@ export const TableRoot = forwardRef<HTMLTableElement, TableRootProps>(function T
     density = 'default',
     stickyFirstColumn = false,
     maxHeight,
+    stickyHeader = maxHeight !== undefined,
     bare = false,
     className,
     children,
@@ -70,7 +81,7 @@ export const TableRoot = forwardRef<HTMLTableElement, TableRootProps>(function T
         'pr-table--compound',
         densityClass(density),
         stickyFirstColumn && 'pr-table--sticky-first',
-        maxHeight !== undefined && 'pr-table--sticky-header',
+        stickyHeader && 'pr-table--sticky-header',
         className,
       )}
     >
@@ -152,11 +163,19 @@ export const TableFooter = forwardRef<HTMLTableSectionElement, TableFooterProps>
 export interface TableRowProps extends HTMLAttributes<HTMLTableRowElement> {
   /** Adds package-owned focus and hover treatment even when activation is delegated. */
   interactive?: boolean;
+  /**
+   * `subtle` is for a totals row: the foreground at 5% over the surface, a little
+   * darker than body rows in light and lighter in dark. The fill is opaque, so it also
+   * holds under a sticky first column. Clickable hover and selected rows win over it.
+   * Default `default`.
+   */
+  tone?: 'default' | 'subtle';
 }
 
 export const TableRow = forwardRef<HTMLTableRowElement, TableRowProps>(function TableRow(
   {
     interactive = false,
+    tone = 'default',
     className,
     tabIndex,
     onClick,
@@ -197,7 +216,12 @@ export const TableRow = forwardRef<HTMLTableRowElement, TableRowProps>(function 
       aria-disabled={ariaDisabled}
       data-slot="table-row"
       tabIndex={isInteractive ? (tabIndex ?? 0) : tabIndex}
-      className={classes('pr-table__row', isInteractive && 'pr-table__row--clickable', className)}
+      className={classes(
+        'pr-table__row',
+        isInteractive && 'pr-table__row--clickable',
+        tone === 'subtle' && 'pr-table__row--subtle',
+        className,
+      )}
       onClick={isInteractive ? handleClick : onClick}
       onKeyDown={isInteractive ? handleKeyDown : onKeyDown}
     />
@@ -287,3 +311,35 @@ export const TableCaption = forwardRef<HTMLTableCaptionElement, TableCaptionProp
     );
   },
 );
+
+export interface TableEmptyProps
+  extends Omit<TdHTMLAttributes<HTMLTableCellElement>, 'colSpan' | 'children'> {
+  /** Number of columns to span, so the empty state sits under all the headers. */
+  colSpan: number;
+  /** Defaults to `<EmptyState title="Sin datos" />`. */
+  children?: ReactNode;
+}
+
+/**
+ * One row that spans the table, for a table that keeps its headers when it has no rows.
+ * In a table wider than its scroll box the empty state centers on the table width,
+ * not on the visible width; for a wide table put the message outside the table.
+ */
+export const TableEmpty = forwardRef<HTMLTableCellElement, TableEmptyProps>(function TableEmpty(
+  { colSpan, children, className, ...props },
+  ref,
+) {
+  return (
+    <tr className="pr-table__empty-row">
+      <td
+        {...props}
+        ref={ref}
+        colSpan={colSpan}
+        data-slot="table-empty"
+        className={classes('pr-table__td', 'pr-table__empty', className)}
+      >
+        {children === undefined ? <EmptyState title="Sin datos" /> : children}
+      </td>
+    </tr>
+  );
+});

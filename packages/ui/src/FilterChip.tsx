@@ -76,11 +76,19 @@ export const FilterChip = forwardRef<HTMLButtonElement, FilterChipProps>(functio
   );
 });
 
-export type FilterChipRowProps = HTMLAttributes<HTMLDivElement>;
+export interface FilterChipRowProps extends HTMLAttributes<HTMLDivElement> {
+  /**
+   * Draws an error ring around the row, in the same colour as an invalid
+   * `Input`, without moving the layout. `aria-invalid` is not supported on
+   * `role="group"`, so it is not set: link the error text with
+   * `aria-describedby`, which reaches the group element through the rest props.
+   */
+  invalid?: boolean;
+}
 
 /** The chips of one filter, as a named group. Pass `aria-label`. */
 export const FilterChipRow = forwardRef<HTMLDivElement, FilterChipRowProps>(function FilterChipRow(
-  { className, ...rest },
+  { className, invalid = false, ...rest },
   ref,
 ) {
   return (
@@ -89,7 +97,7 @@ export const FilterChipRow = forwardRef<HTMLDivElement, FilterChipRowProps>(func
       role="group"
       {...rest}
       data-slot="filter-chip-row"
-      className={['pr-filter-chip-row', className].filter(Boolean).join(' ')}
+      className={['pr-filter-chip-row', invalid ? 'pr-filter-chip-row--invalid' : null, className].filter(Boolean).join(' ')}
     />
   );
 });

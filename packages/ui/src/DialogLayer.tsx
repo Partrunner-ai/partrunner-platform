@@ -137,6 +137,16 @@ function focusableElements(root: HTMLElement): HTMLElement[] {
   );
 }
 
+/**
+ * True for an element inside a visually hidden wrapper. Used only to pick the first
+ * focus on open; the focus trap still cycles through these elements. Matches by class,
+ * not geometry, because the clipped `.pr-choice__input` of Checkbox/Radio/Switch must
+ * stay a valid target.
+ */
+export function isVisuallyHidden(el: HTMLElement): boolean {
+  return el.closest('.sr-only, .pr-visually-hidden') !== null;
+}
+
 function layerFocusableElements(layer: LayerRegistration): HTMLElement[] {
   return [layer.dialog, ...Array.from(layer.ownedPortals)].flatMap(focusableElements);
 }
@@ -293,7 +303,7 @@ function registerLayer(layer: LayerRegistration) {
     const target =
       layer.resolveInitialFocus?.(layer.dialog) ??
       layer.initialFocus ??
-      layerFocusableElements(layer)[0] ??
+      layerFocusableElements(layer).find((el) => !isVisuallyHidden(el)) ??
       layer.dialog;
     target.focus();
   });

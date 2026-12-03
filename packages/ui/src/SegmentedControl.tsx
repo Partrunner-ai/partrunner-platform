@@ -25,6 +25,14 @@ interface SegmentedControlBaseProps<T extends string> {
   /** The checked option, or `null` when none is. */
   value: T | null;
   onChange: (value: T) => void;
+  /**
+   * Called when the checked option is clicked, or activated with Enter or
+   * Space. Use it to clear a filter. Arrow keys never call it, and `onChange`
+   * is still not called for the checked option. A radio group does not announce
+   * «uncheck», so an app that uses `onReselect` to clear a filter must also
+   * offer a visible option such as «Todos».
+   */
+  onReselect?: (value: T) => void;
   options: ReadonlyArray<SegmentedOption<T>>;
   /**
    * Option height 40px (`md`) or 44px (`lg`). `compact` is a 32px option on a
@@ -37,6 +45,11 @@ interface SegmentedControlBaseProps<T extends string> {
   id?: string;
   /** Swaps the Left and Right arrows. */
   dir?: 'ltr' | 'rtl';
+  /**
+   * Id of the hint or error text for the control. It lands on the element with
+   * `role="radiogroup"`, so no wrapper `div role="group"` is needed.
+   */
+  'aria-describedby'?: string;
 }
 
 export type SegmentedControlProps<T extends string> = SegmentedControlBaseProps<T> &
@@ -49,11 +62,12 @@ export type SegmentedControlProps<T extends string> = SegmentedControlBaseProps<
  *
  * Radio semantics: one `radiogroup`, `radio` buttons, roving focus with the
  * arrow keys (wrapping, skipping disabled options), Home and End. A click or
- * key on the checked option calls nothing.
+ * key on the checked option does not call `onChange`; `onReselect` gets it.
  */
 export function SegmentedControl<T extends string>({
   value,
   onChange,
+  onReselect,
   options,
   size = 'md',
   fullWidth = false,
@@ -62,6 +76,7 @@ export function SegmentedControl<T extends string>({
   dir = 'ltr',
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
 }: SegmentedControlProps<T>) {
   const generatedId = useId();
   const groupId = id ?? generatedId;
@@ -109,6 +124,7 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
       aria-disabled={allDisabled || undefined}
       dir={dir}
       data-slot="segmented-control"
@@ -146,7 +162,11 @@ export function SegmentedControl<T extends string>({
                 : 'pr-segmented__option'
             }
             onClick={() => {
-              if (!option.disabled) select(option);
+              if (option.disabled) return;
+              if (option.value === value) {
+                refs.current.get(option.value)?.focus();
+                onReselect?.(option.value);
+              } else select(option);
             }}
             onKeyDown={(event) => onKeyDown(event, option)}
           >

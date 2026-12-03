@@ -59,17 +59,156 @@ describe('RichSelect', () => {
     expect(container.querySelector<HTMLInputElement>('input[name="team"]')?.value).toBe('fleet');
   });
 
-  it('selects by typeahead without opening when search is not composed', async () => {
+  it('typeahead on a closed trigger opens and highlights, and never replaces the value', async () => {
     const user = userEvent.setup();
-    render(<SimpleRichSelect />);
+    const onValueChange = vi.fn();
+    render(
+      <RichSelect defaultValue="dispatch" onValueChange={onValueChange} name="team">
+        <RichSelectTrigger aria-label="Team">
+          <RichSelectValue placeholder="Choose a team" />
+        </RichSelectTrigger>
+        <RichSelectContent>
+          <RichSelectItem value="dispatch">Dispatch</RichSelectItem>
+          <RichSelectItem value="retired" disabled>Retired</RichSelectItem>
+          <RichSelectItem value="fleet">Fleet partners</RichSelectItem>
+        </RichSelectContent>
+      </RichSelect>,
+    );
     const trigger = screen.getByRole('combobox', { name: 'Team' });
 
     trigger.focus();
     await user.keyboard('f');
 
+    expect(trigger.textContent).toContain('Dispatch');
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('option', { name: 'Fleet partners' }).hasAttribute('data-highlighted')).toBe(
+      true,
+    );
+
+    await user.keyboard('{Enter}');
+    expect(onValueChange).toHaveBeenCalledWith('fleet');
     expect(trigger.textContent).toContain('Fleet partners');
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('typeahead skips disabled options and ignores a key with no match', async () => {
+    const user = userEvent.setup();
+    render(<SimpleRichSelect defaultValue="dispatch" />);
+    const trigger = screen.getByRole('combobox', { name: 'Team' });
+
+    trigger.focus();
+    await user.keyboard('r');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.textContent).toContain('Dispatch');
+  });
+
+  it('typeahead on a closed searchable trigger opens the popover with the key as the query', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <RichSelect defaultValue="operations" onValueChange={onValueChange}>
+        <RichSelectTrigger aria-label="Workspace">
+          <RichSelectValue placeholder="Choose workspace" />
+        </RichSelectTrigger>
+        <RichSelectContent>
+          <RichSelectSearch placeholder="Search workspaces" />
+          <RichSelectItem value="projects">Projects</RichSelectItem>
+          <RichSelectItem value="operations">Operations</RichSelectItem>
+        </RichSelectContent>
+      </RichSelect>,
+    );
+    const trigger = screen.getByRole('combobox', { name: 'Workspace' });
+
+    trigger.focus();
+    await user.keyboard('p');
+
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(trigger.textContent).toContain('Operations');
+    const search = screen.getByRole('searchbox', { name: 'Search workspaces' }) as HTMLInputElement;
+    expect(search.value).toBe('p');
+    expect(screen.getByRole('option', { name: 'Projects' })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(search));
+    await user.keyboard('{Enter}');
+    expect(onValueChange).toHaveBeenCalledWith('projects');
+  });
+
+  it('builds a typeahead prefix from successive letters inside the open listbox', async () => {
+    const user = userEvent.setup();
+    render(
+      <RichSelect>
+        <RichSelectTrigger aria-label="Letter">
+          <RichSelectValue placeholder="Pick" />
+        </RichSelectTrigger>
+        <RichSelectContent>
+          <RichSelectItem value="alpha">Alpha</RichSelectItem>
+          <RichSelectItem value="beta">Beta</RichSelectItem>
+          <RichSelectItem value="bravo">Bravo</RichSelectItem>
+        </RichSelectContent>
+      </RichSelect>,
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Letter' }));
+    await user.keyboard('b');
+    expect(screen.getByRole('option', { name: 'Beta' }).hasAttribute('data-highlighted')).toBe(true);
+    // The second letter appends to the buffer ("br"), it does not restart at "r".
+    await user.keyboard('r');
+    expect(screen.getByRole('option', { name: 'Bravo' }).hasAttribute('data-highlighted')).toBe(true);
+  });
+
+  describe('onQueryChange', () => {
+    const setup = (onQueryChange: (query: string) => void) =>
+      render(
+        <RichSelect defaultValue="operations">
+          <RichSelectTrigger aria-label="Workspace">
+            <RichSelectValue placeholder="Choose workspace" />
+          </RichSelectTrigger>
+          <RichSelectContent>
+            <RichSelectSearch placeholder="Search workspaces" onQueryChange={onQueryChange} />
+            <RichSelectItem value="projects">Projects</RichSelectItem>
+            <RichSelectItem value="operations">Operations</RichSelectItem>
+          </RichSelectContent>
+        </RichSelect>,
+      );
+
+    it('reports the letter typed on a closed trigger once, with that value', async () => {
+      const user = userEvent.setup();
+      const onQueryChange = vi.fn();
+      setup(onQueryChange);
+      screen.getByRole('combobox', { name: 'Workspace' }).focus();
+      await user.keyboard('p');
+      const search = screen.getByRole('searchbox', { name: 'Search workspaces' }) as HTMLInputElement;
+      expect(search.value).toBe('p');
+      expect(onQueryChange).toHaveBeenCalledTimes(1);
+      expect(onQueryChange).toHaveBeenCalledWith('p');
+    });
+
+    it('reports a second letter typed in the search once', async () => {
+      const user = userEvent.setup();
+      const onQueryChange = vi.fn();
+      setup(onQueryChange);
+      screen.getByRole('combobox', { name: 'Workspace' }).focus();
+      await user.keyboard('p');
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('searchbox')));
+      await user.keyboard('r');
+      expect(onQueryChange).toHaveBeenCalledTimes(2);
+      expect(onQueryChange).toHaveBeenLastCalledWith('pr');
+    });
+
+    it('does not report anything when the list opens by click, closes or reopens', async () => {
+      const user = userEvent.setup();
+      const onQueryChange = vi.fn();
+      setup(onQueryChange);
+      const trigger = screen.getByRole('combobox', { name: 'Workspace' });
+      await user.click(trigger);
+      expect(onQueryChange).not.toHaveBeenCalled();
+      await user.keyboard('x');
+      expect(onQueryChange).toHaveBeenCalledTimes(1);
+      await user.keyboard('{Escape}');
+      await user.click(trigger);
+      expect(screen.getByRole('searchbox')).toHaveProperty('value', '');
+      // Typed once, then the close and the reopen reset the query without a call, as before.
+      expect(onQueryChange).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('supports controlled values and custom trigger rendering', async () => {

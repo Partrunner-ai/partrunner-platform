@@ -80,3 +80,19 @@ describe('IconButton', () => {
     expect((getByRole('button', { name: 'x' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe('IconButton iconSize', () => {
+  it('sets the icon size variable and keeps the caller style', () => {
+    const { getByRole } = render(
+      <IconButton label="x" icon={<Search />} iconSize={22} style={{ color: 'red' }} />,
+    );
+    const btn = getByRole('button', { name: 'x' });
+    expect(btn.style.getPropertyValue('--pr-icon-btn-icon-size')).toBe('22px');
+    expect(btn.style.color).toBe('red');
+  });
+
+  it('sets nothing by default', () => {
+    const { getByRole } = render(<IconButton label="x" icon={<Search />} />);
+    expect(getByRole('button', { name: 'x' }).hasAttribute('style')).toBe(false);
+  });
+});

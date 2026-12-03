@@ -9,6 +9,7 @@ import {
   TableBody,
   TableCaption,
   TableCell,
+  TableEmpty,
   TableFooter,
   TableHead,
   TableHeader,
@@ -45,10 +46,90 @@ describe('Table', () => {
     expect(th?.getAttribute('scope')).toBe('col');
   });
 
-  it('shows the empty state instead of an empty table body', () => {
-    render(<Table columns={columns} rows={[]} empty="Sin facturas" />);
+  it('keeps the column headers above the empty state', () => {
+    const { container } = render(<Table columns={columns} rows={[]} empty="Sin facturas" />);
     expect(screen.getByText('Sin facturas')).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(container.querySelectorAll('thead th')).toHaveLength(columns.length);
+    // The empty state is a block after the table, not a cell: a cell would center
+    // on the width of a wide table.
+    expect(container.querySelector('tbody td')).toBeNull();
+    const block = container.querySelector('.pr-table__scroll > .pr-table__empty-block');
+    expect(block?.textContent).toBe('Sin facturas');
+    expect(block?.previousElementSibling?.tagName).toBe('TABLE');
+  });
+
+  it('renders no empty node for null or a boolean, and the default for undefined', () => {
+    for (const empty of [null, false, true]) {
+      const { container, unmount } = render(<Table columns={columns} rows={[]} empty={empty} />);
+      expect(container.querySelector('.pr-table__empty-block')).toBeNull();
+      expect(container.querySelectorAll('thead th')).toHaveLength(columns.length);
+      unmount();
+    }
+    const { container } = render(<Table columns={columns} rows={[]} empty={undefined} />);
+    expect(container.querySelector('.pr-table__empty-block')?.textContent).toBe('Sin datos');
+  });
+
+  it('keeps the scroll region focusable when the table has no rows', () => {
+    const { container } = render(<Table columns={columns} rows={[]} />);
+    expect(container.querySelector('.pr-table__scroll')?.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('keeps the scroll region focusable when there are rows', () => {
+    const { container } = render(<Table columns={columns} rows={rows} />);
+    expect(container.querySelector('.pr-table__scroll')?.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('TableEmpty with null children renders an empty cell, with none the default text', () => {
+    const { unmount } = render(
+      <TableRoot>
+        <TableBody>
+          <TableEmpty colSpan={2}>{null}</TableEmpty>
+        </TableBody>
+      </TableRoot>,
+    );
+    expect(screen.queryByText('Sin datos')).toBeNull();
+    expect(document.querySelector('td')?.textContent).toBe('');
+    unmount();
+    render(
+      <TableRoot>
+        <TableBody>
+          <TableEmpty colSpan={2} />
+        </TableBody>
+      </TableRoot>,
+    );
+    expect(screen.getByText('Sin datos')).toBeTruthy();
+  });
+
+  it('TableEmpty defaults to a «Sin datos» empty state', () => {
+    render(
+      <TableRoot>
+        <TableBody>
+          <TableEmpty colSpan={3} />
+        </TableBody>
+      </TableRoot>,
+    );
+    expect(screen.getByText('Sin datos')).toBeTruthy();
+    expect(document.querySelector('td')?.getAttribute('colspan')).toBe('3');
+  });
+
+  describe('stickyHeader', () => {
+    it('adds the class with overflow off, for an app-owned scroll box', () => {
+      const { container } = render(
+        <TableRoot overflow={false} stickyHeader>
+          <TableBody />
+        </TableRoot>,
+      );
+      expect(container.querySelector('table')?.className).toContain('pr-table--sticky-header');
+    });
+
+    it('still follows maxHeight alone, and can be turned off', () => {
+      const { container, rerender } = render(<TableRoot maxHeight={200} />);
+      expect(container.querySelector('table')?.className).toContain('pr-table--sticky-header');
+      rerender(<TableRoot maxHeight={200} stickyHeader={false} />);
+      expect(container.querySelector('table')?.className).not.toContain('pr-table--sticky-header');
+      rerender(<TableRoot />);
+      expect(container.querySelector('table')?.className).not.toContain('pr-table--sticky-header');
+    });
   });
 
   it('lets the error win over the empty state — an empty list and a failed one are different', () => {
@@ -580,3 +661,18 @@ describe('getRowClassName', () => {
     expect(tds[2]!.className).toContain('pr-table__cell--end');
   });
 })
+
+describe('TableRow tone', () => {
+  it('adds the subtle class only for tone="subtle"', () => {
+    render(
+      <Table>
+        <TableBody>
+          <TableRow tone="subtle" data-testid="total"><TableCell>Total</TableCell></TableRow>
+          <TableRow data-testid="plain"><TableCell>Fila</TableCell></TableRow>
+        </TableBody>
+      </Table>,
+    );
+    expect(screen.getByTestId('total').className).toBe('pr-table__row pr-table__row--subtle');
+    expect(screen.getByTestId('plain').className).toBe('pr-table__row');
+  });
+});

@@ -106,7 +106,9 @@ export { Input, type InputProps, type InputSize } from './Input';
 export {
   FileDropzone,
   type FileDropzoneProps,
+  type FileDropzoneRejection,
   type FileDropzoneSelectionSource,
+  type FileDropzoneSize,
 } from './FileDropzone';
 export {
   FormField,
@@ -204,6 +206,7 @@ export {
   type TabsContentProps,
   type TabsListProps,
   type TabsListVariant,
+  type TabsListSize,
   type TabsOrientation,
   type TabsProps,
   type TabsTriggerProps,
@@ -222,6 +225,7 @@ export {
   TableBody,
   TableCaption,
   TableCell,
+  TableEmpty,
   TableFooter,
   TableHead,
   TableHeader,
@@ -233,6 +237,7 @@ export {
   type TableCellAlignProps,
   type TableCellProps,
   type TableColumn,
+  type TableEmptyProps,
   type TableDensity,
   type TableFooterProps,
   type TableHeadProps,

@@ -14,7 +14,11 @@ export interface NoticeProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title
   children?: ReactNode;
   /** Replaces the icon of the tone. `false` hides the icon. */
   icon?: ReactNode | false;
-  /** Controls aligned to the end edge; they wrap under the text on narrow widths. */
+  /**
+   * Controls aligned to the end edge, centred on the first line of text, so a one-line
+   * notice with a 40px Button stays one text line tall. They wrap under the text on
+   * narrow widths.
+   */
   actions?: ReactNode;
   /** When given, a close button shows. The app owns what "dismissed" means. */
   onDismiss?: () => void;
@@ -52,6 +56,8 @@ export const Notice = forwardRef<HTMLDivElement, NoticeProps>(function Notice(
   },
   ref,
 ) {
+  // `cond && <Button/>` gives `false`, and a render prop may give an empty string: no actions.
+  const hasActions = actions != null && actions !== false && actions !== '';
   const ToneIcon = TONE_ICON[tone];
   const iconNode = icon === false ? null : (icon ?? <ToneIcon size={size === 'sm' ? 16 : 18} aria-hidden />);
   return (
@@ -60,7 +66,13 @@ export const Notice = forwardRef<HTMLDivElement, NoticeProps>(function Notice(
       {...rest}
       role={role ?? (tone === 'danger' ? 'alert' : 'status')}
       data-slot="notice"
-      className={['pr-notice', `pr-notice--${tone}`, `pr-notice--${size}`, className]
+      className={[
+        'pr-notice',
+        `pr-notice--${tone}`,
+        `pr-notice--${size}`,
+        hasActions ? 'pr-notice--has-actions' : null,
+        className,
+      ]
         .filter(Boolean)
         .join(' ')}
     >
@@ -71,7 +83,7 @@ export const Notice = forwardRef<HTMLDivElement, NoticeProps>(function Notice(
           <div className="pr-notice__text">{children}</div>
         ) : null}
       </div>
-      {actions != null ? <div className="pr-notice__actions">{actions}</div> : null}
+      {hasActions ? <div className="pr-notice__actions">{actions}</div> : null}
       {onDismiss ? (
         <IconButton
           className="pr-notice__dismiss"

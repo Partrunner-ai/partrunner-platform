@@ -24,8 +24,12 @@ export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon';
 /**
  * Either a lucide component, which we size for you, or an already-rendered node.
  *
- * Both forms are useful: pass a component for package-owned sizing or a
- * rendered element when the caller owns its exact treatment.
+ * A component gets `size` 16 (14 on xs). An element is rendered as given inside a
+ * `display: contents` slot (`.pr-btn__icon`); only CSS sizes a bare 24x24 SVG
+ * there. Children SVGs are not touched. An explicit `size={24}` looks like the
+ * default: pass `className="size-6"` for 24px. A breakpoint-only class such as
+ * `md:size-5` turns the default off at every width. Working ways to size it:
+ * the `size` prop, `size-*`, or `w-*` with `h-*`.
  */
 export type ButtonIcon = LucideIcon | ReactElement;
 
@@ -38,6 +42,17 @@ export interface ButtonProps
   icon?: ButtonIcon;
   iconPosition?: 'left' | 'right';
   fullWidth?: boolean;
+  /**
+   * Tone of an `outline` or `ghost` button: red or green text, and a matching
+   * border on `outline`. Other variants ignore it (`danger` and `success` are
+   * already filled). The label must carry the meaning; color is extra.
+   */
+  tone?: 'neutral' | 'danger' | 'success';
+  /**
+   * Where the content sits when the button is wider than its content.
+   * `start` is for a full-width button used as a list row.
+   */
+  align?: 'center' | 'start';
   /** Disables the tactile press scale when motion would be distracting. */
   static?: boolean;
   /**
@@ -66,6 +81,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     icon: Icon,
     iconPosition = 'left',
     fullWidth = false,
+    tone = 'neutral',
+    align = 'center',
     static: isStatic = false,
     asChild = false,
     disabled,
@@ -79,6 +96,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     'pr-btn',
     `pr-btn--${variant}`,
     `pr-btn--${size}`,
+    tone !== 'neutral' && (variant === 'outline' || variant === 'ghost')
+      ? `pr-btn--tone-${tone}`
+      : null,
+    align === 'start' ? 'pr-btn--align-start' : null,
     fullWidth ? 'pr-btn--block' : null,
     isStatic ? 'pr-btn--static' : null,
     className,
@@ -87,12 +108,15 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     .join(' ');
 
   const iconSize = size === 'xs' ? 14 : 16;
-  // An already-rendered element is used as given — it carries the caller's own
-  // sizing. A component gets sized to match the button.
+  // A component gets sized to match the button. An element is rendered as given
+  // inside the `.pr-btn__icon` slot; the default size of a bare 24x24 SVG comes
+  // from CSS on that slot.
   const renderedIcon = !Icon
     ? null
     : isValidElement(Icon)
-      ? Icon
+      ? // The slot is `display: contents`, so layout is the same as with no
+        // wrapper. It scopes the CSS default size to this prop only.
+        <span className="pr-btn__icon">{Icon}</span>
       : (() => {
           const IconComponent = Icon as LucideIcon;
           return <IconComponent size={iconSize} aria-hidden />;

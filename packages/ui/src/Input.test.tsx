@@ -6,6 +6,20 @@ import { EmptyState, Spinner } from './Feedback';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './Card';
 import { Badge } from './Badge';
 
+describe('Input align', () => {
+  it('adds the end class only with align="end", in the bare and composite paths', () => {
+    const { rerender } = render(<Input aria-label="Monto" />);
+    expect(screen.getByLabelText('Monto').className).not.toContain('align-end');
+    rerender(<Input aria-label="Monto" align="start" />);
+    expect(screen.getByLabelText('Monto').className).not.toContain('align-end');
+    rerender(<Input aria-label="Monto" align="end" />);
+    expect(screen.getByLabelText('Monto').className).toContain('pr-input--align-end');
+    rerender(<Input label="Monto" leading="$" affix="box" align="end" />);
+    expect(screen.getByLabelText('Monto').className).toContain('pr-input--align-end');
+    expect(screen.getByLabelText('Monto').hasAttribute('align')).toBe(false);
+  });
+});
+
 describe('Input', () => {
   it('ties the label to the field without needing an explicit id', async () => {
     render(<Input label="Correo" />);
@@ -354,5 +368,54 @@ describe('Card padding="none"', () => {
       expect(container.firstElementChild!.className).toContain(`pr-card--pad-${p}`);
       unmount();
     }
+  });
+});
+
+describe('Input warning, readOnly and affix', () => {
+  it('describes a warning without alert role or aria-invalid', () => {
+    render(<Input label="Folio" warning="Se usó antes." />);
+    const field = screen.getByLabelText('Folio');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(field.getAttribute('aria-invalid')).toBeNull();
+    const message = document.getElementById(field.getAttribute('aria-describedby')!);
+    expect(message?.textContent).toBe('Se usó antes.');
+    expect(message?.className).toBe('pr-field__message pr-field__message--warning');
+    expect(field.closest('.pr-field')?.className).toContain('pr-field--warning');
+  });
+
+  it('switches a bare input to the field path when only warning is set', () => {
+    const { container } = render(<Input aria-label="Folio" warning="Se usó antes." />);
+    expect(container.querySelector('.pr-field--warning')).not.toBeNull();
+  });
+
+  it('lets error win over warning', () => {
+    render(<Input label="Folio" error="Inválido." warning="Se usó antes." />);
+    const field = screen.getByLabelText('Folio');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toBe('Inválido.');
+    expect(screen.queryByText('Se usó antes.')).toBeNull();
+    expect(field.closest('.pr-field')?.className).not.toContain('pr-field--warning');
+  });
+
+  it('adds the read-only class only when readOnly is set', () => {
+    const { rerender } = render(<Input aria-label="A" />);
+    expect(screen.getByLabelText('A').className).not.toContain('readonly');
+    rerender(<Input aria-label="A" readOnly />);
+    expect(screen.getByLabelText('A').className).toContain('pr-input--readonly');
+    rerender(<Input aria-label="A" readOnly leading="$" />);
+    expect(screen.getByLabelText('A').parentElement?.className).toBe(
+      'pr-field__control pr-field__control--md pr-field__control--readonly',
+    );
+  });
+
+  it('adds the affix box class only for affix="box"', () => {
+    const { rerender } = render(<Input aria-label="Monto" leading="$" />);
+    expect(screen.getByLabelText('Monto').parentElement?.className).toBe(
+      'pr-field__control pr-field__control--md',
+    );
+    rerender(<Input aria-label="Monto" leading="$" affix="box" />);
+    expect(screen.getByLabelText('Monto').parentElement?.className).toBe(
+      'pr-field__control pr-field__control--md pr-field__control--affix-box',
+    );
   });
 });

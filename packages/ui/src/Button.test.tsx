@@ -1,9 +1,14 @@
 import { createRef } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Plus } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button';
+import { Spinner } from './Feedback';
+import { IconTile } from './IconTile';
+import { Badge } from './Badge';
+import { Avatar } from './Avatar';
+import { StatusDot } from './StatusDot';
 
 describe('Button', () => {
   it('renders a real button by default', async () => {
@@ -174,5 +179,150 @@ describe('the link variant', () => {
     const link = screen.getByRole('link', { name: 'Ver informe' });
     expect(link.className).toContain('pr-btn--link');
     expect(link.getAttribute('href')).toBe('/informe');
+  });
+  describe('tone', () => {
+    it('adds the tone class on outline and ghost', () => {
+      const { rerender } = render(
+        <Button variant="outline" tone="danger">Rechazar</Button>,
+      );
+      expect(screen.getByRole('button').className).toBe(
+        'pr-btn pr-btn--outline pr-btn--md pr-btn--tone-danger',
+      );
+      rerender(<Button variant="ghost" tone="success">Reactivar</Button>);
+      expect(screen.getByRole('button').className).toBe(
+        'pr-btn pr-btn--ghost pr-btn--md pr-btn--tone-success',
+      );
+    });
+
+    it('adds no tone class on other variants or for neutral', () => {
+      const { rerender } = render(<Button tone="danger">Guardar</Button>);
+      expect(screen.getByRole('button').className).toBe('pr-btn pr-btn--primary pr-btn--md');
+      rerender(<Button variant="danger" tone="success">Borrar</Button>);
+      expect(screen.getByRole('button').className).not.toContain('tone');
+      rerender(<Button variant="outline">Cancelar</Button>);
+      expect(screen.getByRole('button').className).toBe('pr-btn pr-btn--outline pr-btn--md');
+      rerender(<Button variant="outline" tone="neutral">Cancelar</Button>);
+      expect(screen.getByRole('button').className).not.toContain('tone');
+    });
+  });
+
+  describe('align', () => {
+    it('adds the start class only for start', () => {
+      const { rerender } = render(<Button align="start" fullWidth>Fila</Button>);
+      expect(screen.getByRole('button').className).toBe(
+        'pr-btn pr-btn--primary pr-btn--md pr-btn--align-start pr-btn--block',
+      );
+      rerender(<Button align="center">Fila</Button>);
+      expect(screen.getByRole('button').className).not.toContain('align');
+    });
+  });
+
+  describe('element icons', () => {
+    const svgOf = () => screen.getByRole('button').querySelector('svg')!;
+
+    it('renders a lucide element exactly as given, with no size prop added', () => {
+      render(<Button icon={<Plus />}>Nuevo</Button>);
+      // Lucide default; the 16px comes from CSS, not from a cloned prop.
+      expect(svgOf().getAttribute('width')).toBe('24');
+      expect(svgOf().getAttribute('height')).toBe('24');
+    });
+
+    it('wraps only the element icon in the icon slot', () => {
+      render(
+        <>
+          <Button icon={<Plus data-testid="a" />}>Uno</Button>
+          <Button icon={ArrowRight}>Dos</Button>
+          <Button>
+            <Plus data-testid="c" /> Tres
+          </Button>
+        </>,
+      );
+      expect(screen.getByTestId('a').parentElement!.className).toBe('pr-btn__icon');
+      expect(screen.getByTestId('a').getAttributeNames()).not.toContain('size');
+      expect(screen.getByRole('button', { name: 'Dos' }).querySelector('.pr-btn__icon')).toBeNull();
+      expect(screen.getByTestId('c').parentElement!.tagName).toBe('BUTTON');
+    });
+
+    it('adds no props to an app wrapper component', () => {
+      const received: Record<string, unknown>[] = [];
+      function AppIcon(props: Record<string, unknown>) {
+        received.push(props);
+        return <span data-testid="app-icon" />;
+      }
+      render(<Button icon={<AppIcon tone="x" />}>Nuevo</Button>);
+      expect(received[0]).toEqual({ tone: 'x' });
+    });
+
+    it('adds no props to a StatusDot', () => {
+      const outside = render(<StatusDot tone="success" data-testid="d" />);
+      const html = outside.getByTestId('d').outerHTML;
+      outside.unmount();
+      render(<Button icon={<StatusDot tone="success" data-testid="d" />}>Nuevo</Button>);
+      expect(screen.getByTestId('d').outerHTML).toBe(html);
+    });
+
+    it('keeps a plain element icon out of the accessibility tree', () => {
+      render(<Button icon={<Plus />}>Nuevo</Button>);
+      expect(screen.getByRole('button', { name: 'Nuevo' })).toBeTruthy();
+      expect(svgOf().getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('keeps the accessible name of an icon-only button', () => {
+      render(<Button size="icon" icon={<Plus aria-label="Eliminar" />} />);
+      expect(screen.getByRole('button', { name: 'Eliminar' })).toBeTruthy();
+      expect(svgOf().getAttribute('aria-hidden')).toBeNull();
+    });
+
+    it('does not give the package Spinner a pixel size', () => {
+      render(<Button icon={<Spinner data-testid="sp" />}>Nuevo</Button>);
+      const sp = screen.getByTestId('sp');
+      expect(sp.getAttribute('role')).toBe('status');
+      expect(sp.getAttribute('aria-hidden')).toBeNull();
+      // md Spinner, as in 2.10.0: 18px, not the button's 16px.
+      expect(sp.querySelector('svg')!.getAttribute('width')).toBe('18');
+    });
+
+    it('renders package components with their own size scale as outside a Button', () => {
+      const outside = render(
+        <div>
+          <IconTile icon={Plus} data-testid="t" />
+          <Badge data-testid="b">Ok</Badge>
+          <Avatar name="Ada Lovelace" data-testid="a" />
+        </div>,
+      );
+      const html = (id: string) => outside.getByTestId(id).outerHTML;
+      const [t, b, a] = [html('t'), html('b'), html('a')];
+      outside.unmount();
+      render(
+        <>
+          <Button icon={<IconTile icon={Plus} data-testid="t" />}>Uno</Button>
+          <Button icon={<Badge data-testid="b">Ok</Badge>}>Dos</Button>
+          <Button icon={<Avatar name="Ada Lovelace" data-testid="a" />}>Tres</Button>
+        </>,
+      );
+      expect(screen.getByTestId('t').outerHTML).toBe(t);
+      expect(screen.getByTestId('b').outerHTML).toBe(b);
+      expect(screen.getByTestId('a').outerHTML).toBe(a);
+      expect(t).not.toContain('--16');
+    });
+
+    it('keeps an explicit size prop on the element', () => {
+      render(<Button icon={<Plus size={20} />}>Nuevo</Button>);
+      expect(svgOf().getAttribute('width')).toBe('20');
+    });
+
+    it('keeps an app size class on the element', () => {
+      render(<Button icon={<Plus className="size-5" />}>Nuevo</Button>);
+      expect(svgOf().getAttribute('class')).toContain('size-5');
+    });
+
+    it('leaves a raw svg untouched', () => {
+      render(
+        <Button icon={<svg data-testid="raw" width="30" height="30" />}>Nuevo</Button>,
+      );
+      const raw = screen.getByTestId('raw');
+      expect(raw.getAttribute('width')).toBe('30');
+      expect(raw.getAttribute('aria-hidden')).toBeNull();
+    });
   });
 });

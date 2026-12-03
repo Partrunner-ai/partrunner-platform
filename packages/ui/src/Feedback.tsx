@@ -57,6 +57,11 @@ export const Spinner = forwardRef<HTMLSpanElement, SpinnerProps>(function Spinne
 export interface EmptyStateProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
   icon?: LucideIcon;
   title: ReactNode;
+  /**
+   * Element of the title. Default `'p'`. Use a heading (`'h2'`, `'h3'`, `'h4'`)
+   * when the empty state names a section; the look is the same.
+   */
+  titleAs?: 'h2' | 'h3' | 'h4' | 'p';
   description?: ReactNode;
   /** The way out — usually the action that would create the missing thing. */
   action?: ReactNode;
@@ -89,7 +94,7 @@ export interface EmptyStateMarkupProps extends Omit<EmptyStateProps, 'icon'> {
  * @internal Not exported from the package entries.
  */
 export function renderEmptyState(
-  { icon, title, description, action, className, children, ...rest }: EmptyStateMarkupProps,
+  { icon, title, titleAs: TitleTag = 'p', description, action, className, children, ...rest }: EmptyStateMarkupProps,
   ref?: Ref<HTMLDivElement>,
 ) {
   const iconNode = withIconDefaults(icon, { size: 22 });
@@ -100,7 +105,7 @@ export function renderEmptyState(
           {iconNode}
         </span>
       ) : null}
-      <p className="pr-empty__title">{title}</p>
+      <TitleTag className="pr-empty__title">{title}</TitleTag>
       {description && <p className="pr-empty__description">{description}</p>}
       {children}
       {action && <div className="pr-empty__action">{action}</div>}

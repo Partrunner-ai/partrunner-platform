@@ -13,7 +13,11 @@ export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElemen
   label?: ReactNode;
   hint?: ReactNode;
   error?: ReactNode;
+  /** Amber caution, not an error: no alert role, no `aria-invalid`. `error` wins. */
+  warning?: ReactNode;
   textareaSize?: TextareaSize;
+  /** `'none'` removes the drag handle. `both` and `horizontal` are not offered: they break the width contract. */
+  resize?: 'vertical' | 'none';
   fullWidth?: boolean;
   containerClassName?: string;
 }
@@ -23,7 +27,9 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
     label,
     hint,
     error,
+    warning,
     textareaSize = 'md',
+    resize = 'vertical',
     fullWidth = false,
     containerClassName,
     className,
@@ -36,7 +42,9 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
 ) {
   const generatedId = useId();
   const textareaId = id ?? generatedId;
-  const hasField = label !== undefined || hint !== undefined || error !== undefined;
+  const hasField = label !== undefined || hint !== undefined ||
+    error !== undefined ||
+    warning !== undefined;
   const control = (
     <textarea
       ref={ref}
@@ -45,6 +53,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
         'pr-textarea',
         `pr-textarea--${textareaSize}`,
         fullWidth ? 'pr-textarea--block' : null,
+        resize === 'none' ? 'pr-textarea--resize-none' : null,
+        rest.readOnly ? 'pr-textarea--readonly' : null,
         !hasField ? containerClassName : null,
         className,
       ]
@@ -62,6 +72,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
         label={label}
         hint={hint}
         error={error}
+        warning={warning}
         required={required}
         disabled={disabled}
         fullWidth={fullWidth}

@@ -11,6 +11,7 @@ export {
   TableBody,
   TableCaption,
   TableCell,
+  TableEmpty,
   TableFooter,
   TableHead,
   TableHeader,
@@ -19,6 +20,7 @@ export {
   type TableCaptionProps,
   type TableCellAlignProps,
   type TableCellProps,
+  type TableEmptyProps,
   type TableFooterProps,
   type TableHeadProps,
   type TableHeaderProps,
@@ -98,7 +100,7 @@ export interface TableProps<T> {
   getRowAriaLabel?: (row: T) => string;
   /** Replaces the whole table with a skeleton of the same shape. */
   loading?: boolean;
-  /** Shown instead of the table when `rows` is empty. A string becomes the title. */
+  /** Shown below the header row when `rows` is empty. A string becomes the title; `null` or a boolean hides it. */
   empty?: ReactNode;
   /** Shown instead of the table, and takes precedence over `empty`. */
   error?: ReactNode;
@@ -203,17 +205,14 @@ export function DataTable<T>({
     return <div className={shell}>{error}</div>;
   }
 
-  if (!rows.length) {
-    return (
-      <div className={shell}>
-        {typeof empty === 'string' ? <EmptyState title={empty} /> : empty}
-      </div>
-    );
-  }
-
   const sticky = stickyFirstColumn ? ' pr-table--sticky-first' : '';
   const densityModifier = densityClass(density);
   const dense = densityModifier ? ` ${densityModifier}` : '';
+
+  const isEmpty = rows.length === 0;
+  // null and booleans (`cond && 'Sin datos'`) show nothing; the default parameter covers `undefined`.
+  const showEmpty = empty !== null && typeof empty !== 'boolean';
+  const emptyNode = typeof empty === 'string' ? <EmptyState title={empty} /> : empty;
 
   return (
     <div className={shell}>
@@ -320,6 +319,14 @@ export function DataTable<T>({
             ))}
           </tbody>
         </table>
+        {/* Outside the table on purpose: a cell would center on the table width,
+            which is wider than the screen for a wide table, and cut the message
+            off. A block here takes the visible width of the scroll box. The table
+            above still has its headers and no rows, which a screen reader reads
+            as an empty table, followed by this text. */}
+        {isEmpty && showEmpty ? (
+          <div className="pr-table__empty-block">{emptyNode}</div>
+        ) : null}
       </div>
     </div>
   );

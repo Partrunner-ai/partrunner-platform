@@ -52,3 +52,29 @@ describe('Textarea', () => {
     expect(textarea.getAttribute('aria-invalid')).toBe('true');
   });
 });
+
+describe('Textarea warning, readOnly and resize', () => {
+  it('keeps vertical resize by default and adds the none class on request', () => {
+    const { rerender } = render(<Textarea aria-label="N" />);
+    expect(screen.getByLabelText('N').className).not.toContain('resize');
+    rerender(<Textarea aria-label="N" resize="none" />);
+    expect(screen.getByLabelText('N').className).toContain('pr-textarea--resize-none');
+  });
+
+  it('adds the read-only class only with readOnly', () => {
+    const { rerender } = render(<Textarea aria-label="N" />);
+    expect(screen.getByLabelText('N').className).not.toContain('readonly');
+    rerender(<Textarea aria-label="N" readOnly />);
+    expect(screen.getByLabelText('N').className).toContain('pr-textarea--readonly');
+  });
+
+  it('shows a warning without alert role or aria-invalid, and error wins', () => {
+    const { rerender } = render(<Textarea label="N" warning="Revisa." />);
+    const field = screen.getByLabelText('N');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(field.getAttribute('aria-invalid')).toBeNull();
+    expect(document.getElementById(field.getAttribute('aria-describedby')!)?.textContent).toBe('Revisa.');
+    rerender(<Textarea label="N" warning="Revisa." error="Mal." />);
+    expect(screen.getByRole('alert').textContent).toBe('Mal.');
+  });
+});

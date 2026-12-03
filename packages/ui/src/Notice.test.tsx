@@ -58,4 +58,30 @@ describe('Notice', () => {
     expect(ref.current?.className).toContain('extra');
     expect(ref.current?.className).toContain('pr-notice--sm');
   });
+
+  it('marks a notice with actions so its action can centre on the first line', () => {
+    const { getByRole, rerender } = render(
+      <Notice size="sm" actions={<button type="button">Reintentar</button>}>
+        No pudimos cargar la cobertura.
+      </Notice>,
+    );
+    expect(getByRole('status').className).toContain('pr-notice--has-actions');
+    rerender(<Notice size="sm">No pudimos cargar la cobertura.</Notice>);
+    expect(getByRole('status').className).not.toContain('pr-notice--has-actions');
+  });
+
+  it('treats false, null, undefined and an empty string as no actions', () => {
+    for (const none of [false, null, undefined, ''] as const) {
+      const { getByRole, container, unmount } = render(<Notice actions={none}>Aviso.</Notice>);
+      expect(getByRole('status').className).not.toContain('pr-notice--has-actions');
+      expect(container.querySelector('.pr-notice__actions')).toBeNull();
+      unmount();
+    }
+    const cond = false as boolean;
+    const { getByRole, container } = render(
+      <Notice actions={cond && <button type="button">Reintentar</button>}>Aviso.</Notice>,
+    );
+    expect(getByRole('status').className).not.toContain('pr-notice--has-actions');
+    expect(container.querySelector('.pr-notice__actions')).toBeNull();
+  });
 });

@@ -1,6 +1,6 @@
 import { useCallback, useId, type ReactNode, type RefObject } from 'react';
 import { X } from 'lucide-react';
-import { DialogLayer } from './DialogLayer';
+import { DialogLayer, isVisuallyHidden } from './DialogLayer';
 
 export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '4xl';
 
@@ -71,9 +71,17 @@ export function Dialog({
   // dialog. Falls back to the panel when the body has no controls.
   const resolveInitialFocus = useCallback((panel: HTMLElement) => {
     const body = panel.querySelector<HTMLElement>('.pr-dialog__body');
-    return body?.querySelector<HTMLElement>(
+    if (!body) return null;
+    const candidates = body.querySelectorAll<HTMLElement>(
       'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ) ?? null;
+    );
+    // A field inside `.sr-only` / `.pr-visually-hidden` is not the first thing to fill.
+    const visible = Array.from(candidates).find((el) => !isVisuallyHidden(el));
+    if (visible) return visible;
+    // The body has controls but none is visible: focus the panel. Returning
+    // null would fall through to the header close button, and Enter would
+    // dismiss the dialog.
+    return candidates.length > 0 ? panel : null;
   }, []);
 
   return (

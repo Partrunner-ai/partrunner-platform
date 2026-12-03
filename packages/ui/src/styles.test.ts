@@ -756,6 +756,33 @@ describe('the separator', () => {
   });
 });
 
+describe('field states: warning, read-only, affix, resize', () => {
+  it('uses the warning token for the border and a tone ink for the text', () => {
+    expect(exactRule('.pr-field--warning .pr-field__control')).toContain('border-color: var(--pr-warning)');
+    expect(exactRule('.pr-field--warning .pr-select__control')).toContain('border-color: var(--pr-warning)');
+    expect(exactRule('.pr-field--warning .pr-textarea')).toContain('border-color: var(--pr-warning)');
+    expect(exactRule('.pr-field__message--warning')).toContain(
+      'color: color-mix(in srgb, var(--pr-warning) 75%, var(--pr-fg))',
+    );
+  });
+
+  it('tints a read-only field without dimming the text', () => {
+    for (const selector of ['.pr-input--readonly', '.pr-field__control--readonly', '.pr-textarea--readonly']) {
+      const body = exactRule(selector);
+      expect(body).toContain('background: color-mix(in srgb, var(--pr-border) 40%, var(--pr-surface))');
+      expect(body).toContain('cursor: default');
+      expect(body).not.toContain('opacity');
+    }
+  });
+
+  it('draws the affix box and the textarea resize none', () => {
+    const affix = exactRule('.pr-field__control--affix-box .pr-field__affix');
+    expect(affix).toContain('align-self: stretch');
+    expect(affix).toContain('color: var(--pr-fg-muted)');
+    expect(exactRule('.pr-textarea--resize-none')).toContain('resize: none');
+  });
+});
+
 describe('the pinned table header', () => {
   const stickyHeaderRules = css.slice(css.indexOf('.pr-table--sticky-header'));
 
@@ -783,6 +810,69 @@ describe('the pinned table header', () => {
     expect(css.indexOf('.pr-table__scroll--capped')).toBeGreaterThan(
       css.indexOf('.pr-table__scroll--compound'),
     );
+  });
+});
+
+describe('Button element icon default size', () => {
+  it('scopes a low specificity rule to the icon slot', () => {
+    expect(css).toContain('.pr-btn__icon {\n  display: contents;\n}');
+    expect(css).toContain(
+      ".pr-btn__icon > :where(svg[width='24'][height='24']:not([class*='size-']):not([class*=' w-']):not([class*=' h-']):not([class^='w-']):not([class^='h-']):not([class*=':w-']):not([class*=':h-'])) {\n  width: var(--pr-btn-icon-size);\n  height: var(--pr-btn-icon-size);",
+    );
+    expect(css).not.toContain('.pr-btn > svg');
+  });
+});
+
+describe('Button tone and alignment, and the SegmentedControl active mark', () => {
+  it('colours outline and ghost by tone, with the plain token on the outline border', () => {
+    const danger = exactRule('.pr-btn--outline.pr-btn--tone-danger');
+    expect(danger).toContain('border-color: var(--pr-danger)');
+    expect(danger).toContain('color: color-mix(in srgb, var(--pr-danger) 75%, var(--pr-fg))');
+    const success = exactRule('.pr-btn--outline.pr-btn--tone-success');
+    expect(success).toContain('border-color: var(--pr-success)');
+    expect(exactRule('.pr-btn--ghost.pr-btn--tone-danger')).not.toContain('border-color');
+    expect(exactRule('.pr-btn--ghost.pr-btn--tone-success')).toContain('var(--pr-success) 75%');
+  });
+
+  it('aligns a start button to the start edge', () => {
+    const start = exactRule('.pr-btn--align-start');
+    expect(start).toContain('justify-content: flex-start');
+    expect(start).toContain('text-align: start');
+  });
+
+  it('does not size an icon inside a button, so an app size class can win', () => {
+    expect(css).not.toMatch(/\.pr-btn\s+svg/);
+  });
+
+  it('aligns an Input to the end with tabular figures, only on the modifier', () => {
+    const end = exactRule('.pr-input.pr-input--align-end,\n.pr-field__input.pr-input--align-end');
+    expect(end).toContain('text-align: end');
+    expect(end).toContain('font-variant-numeric: tabular-nums');
+    expect(rule('.pr-input')).not.toContain('text-align');
+    expect(rule('.pr-field__input')).not.toContain('text-align');
+  });
+
+  it('keeps the TableEmpty padding in compact and ledger, and puts the DataTable empty block at the visible width', () => {
+    const cell = exactRule('.pr-table .pr-table__td.pr-table__empty');
+    expect(cell).toContain('padding: 0');
+    expect(cell).toContain('height: auto');
+    const block = rule('.pr-table__empty-block');
+    expect(block).toContain('position: sticky');
+    expect(block).toContain('inset-inline-start: 0');
+    expect(block).toContain('width: 100%');
+  });
+
+  it('rings the checked md and lg option and keeps compact and brand as they are', () => {
+    const checked = exactRule(".pr-segmented__option[aria-checked='true']");
+    expect(css).toMatch(/\.pr-segmented__option \{[^}]*font-weight: 600;/);
+    expect(checked).not.toContain('font-weight');
+    expect(checked).toContain('var(--pr-shadow-sm)');
+    expect(checked).toContain(
+      'inset 0 0 0 1px color-mix(in srgb, var(--pr-fg) 55%, transparent)',
+    );
+    expect(
+      exactRule(".pr-segmented--compact .pr-segmented__option[aria-checked='true']"),
+    ).toContain('box-shadow: var(--pr-shadow-sm)');
   });
 });
 
@@ -874,7 +964,7 @@ describe('the list composition set', () => {
     const checked = rule(".pr-segmented__option[aria-checked='true']");
     expect(checked).toContain('background: var(--pr-surface)');
     expect(checked).toContain('border-color: var(--pr-border)');
-    expect(checked).toContain('box-shadow: var(--pr-shadow-xs)');
+    expect(checked).toContain('box-shadow:');
     expect(rule('.pr-segmented__option')).not.toContain('transition: all');
   });
 
@@ -945,5 +1035,135 @@ describe('the list composition set', () => {
     expect(rule('.pr-search-field')).toContain('width: 100%');
     expect(rule('.pr-search-field:not(.pr-search-field--block)')).toContain('width: 16rem');
     expect(css).not.toMatch(/\.pr-search-field[^{]*\{[^}]*\.pr-field__input/);
+  });
+});
+
+describe('the second Ventas gaps round', () => {
+  it('sizes the IconButton icon from a variable that defaults to 18px', () => {
+    const icon = exactRule('.pr-icon-btn svg');
+    expect(icon).toContain('width: var(--pr-icon-btn-icon-size, 18px)');
+    expect(icon).toContain('height: var(--pr-icon-btn-icon-size, 18px)');
+  });
+
+  it('draws the invalid FilterChipRow ring as an outline in the error colour', () => {
+    const ring = exactRule('.pr-filter-chip-row--invalid');
+    expect(ring).toContain('outline: 1px solid var(--pr-danger)');
+    expect(ring).toContain('outline-offset');
+  });
+
+  it('paints a subtle TableRow as the foreground at 5% over the surface, with hover and selected winning', () => {
+    const subtle = exactRule(
+      `.pr-table__row--subtle .pr-table__td,
+.pr-table--sticky-first .pr-table__row--subtle .pr-table__td:first-child`,
+    );
+    expect(subtle).toContain('background: color-mix(in srgb, var(--pr-fg) 5%, var(--pr-surface))');
+  });
+
+  it('truncates a StatTile label on one line, like the display variant', () => {
+    const label = exactRule(`.pr-stat-tile--display .pr-stat-tile__label,
+.pr-stat-tile--truncate-label .pr-stat-tile__label`);
+    expect(label).toContain('text-overflow: ellipsis');
+    expect(label).toContain('white-space: nowrap');
+  });
+
+  it('pulls a TableFrame body with no header over the card top padding', () => {
+    expect(exactRule('.pr-table-frame--no-header > .pr-table-frame__body')).toContain(
+      'margin-top: calc(-1 * var(--pr-card-pad, 0px))',
+    );
+  });
+});
+
+describe('the empty table row', () => {
+  it('lets the empty state own the cell padding', () => {
+    expect(exactRule('.pr-table .pr-table__td.pr-table__empty')).toContain('padding: 0');
+  });
+});
+
+/** The body of `selector` inside the `@media` whose params are `media`. */
+function mediaRule(media: string, selector: string): string {
+  let body: string | undefined;
+  postcss.parse(css).walkAtRules('media', (atRule) => {
+    if (atRule.params !== media) return;
+    atRule.walkRules((candidate) => {
+      if (candidate.selector === selector) body = candidate.toString();
+    });
+  });
+  if (body === undefined) throw new Error(`no ${selector} in @media ${media}`);
+  return body;
+}
+
+describe('Tabs brand and compact, FileDropzone compact, Notice actions', () => {
+  it('gives the active brand tab the brand SegmentedControl treatment and a visible focus ring', () => {
+    const active = exactRule(".pr-tabs__list--brand .pr-tabs__trigger[data-state='active']");
+    expect(active).toContain('background: var(--pr-accent)');
+    expect(active).toContain('background-image: var(--pr-accent-gradient)');
+    expect(active).toContain('color: var(--pr-accent-ink)');
+    expect(active).toContain('box-shadow: var(--pr-shadow-accent)');
+    expect(
+      exactRule(".pr-tabs__list--brand .pr-tabs__trigger[data-state='active']:focus-visible"),
+    ).toContain('0 0 0 2px var(--pr-surface), 0 0 0 4px var(--pr-fg)');
+    expect(exactRule('.pr-tabs__list--brand')).toContain('inset 0 0 0 1px var(--pr-border)');
+  });
+
+  it('keeps a compact pill track at 40px with 32px tabs and a 40px hit area, and leaves line alone', () => {
+    expect(exactRule('.pr-tabs__list--compact:not(.pr-tabs__list--line)')).toContain(
+      'min-height: 40px',
+    );
+    const trigger = exactRule('.pr-tabs__list--compact:not(.pr-tabs__list--line) .pr-tabs__trigger');
+    expect(trigger).toContain('min-height: 32px');
+    expect(trigger).toContain('font-size: 12px');
+    expect(
+      exactRule('.pr-tabs__list--compact:not(.pr-tabs__list--line) .pr-tabs__trigger::before'),
+    ).toContain('inset: -4px 0');
+  });
+
+  it('sizes a bare trigger icon from a variable at (0,1,0), only in brand and compact lists', () => {
+    expect(exactRule('.pr-tabs__list--brand')).toContain('--pr-tabs-icon-size: 16px');
+    const scope = ':where(.pr-tabs__list--brand, .pr-tabs__list--compact:not(.pr-tabs__list--line))';
+    expect(css).toContain(`${scope} .pr-tabs__trigger > :where(svg[width='24'][height='24']:not([class*='size-'])`);
+    expect(exactRule(`${scope} .pr-tabs__trigger > svg`)).toContain('flex: none');
+  });
+
+  it('adds a subtle ledger row rule after the stripe, before hover and selected', () => {
+    const subtle = '.pr-table--ledger tbody > .pr-table__row.pr-table__row--subtle > .pr-table__td';
+    expect(exactRule(subtle)).toContain('color-mix(in srgb, var(--pr-fg) 5%, var(--pr-surface))');
+    const at = (needle: string) => css.indexOf(needle);
+    expect(at(subtle)).toBeGreaterThan(at('.pr-table--ledger tbody > .pr-table__row:nth-child(even) > .pr-table__td'));
+    expect(at(subtle)).toBeLessThan(at(".pr-table--ledger tbody > .pr-table__row[data-state='selected'] > .pr-table__td,"));
+  });
+
+  it('contains the truncated StatTile label only, not the display variant', () => {
+    expect(exactRule('.pr-stat-tile--truncate-label .pr-stat-tile__label')).toContain('contain: inline-size');
+    expect(exactRule(`.pr-stat-tile--display .pr-stat-tile__label,
+.pr-stat-tile--truncate-label .pr-stat-tile__label`)).not.toContain('contain');
+  });
+
+  it('keeps the md FileDropzone and lays compact out as a 96px row', () => {
+    const md = rule('.pr-file-dropzone');
+    expect(md).toContain('min-height: 160px');
+    expect(md).toContain('padding: 24px');
+    expect(exactRule('.pr-file-dropzone__text')).toContain('display: contents');
+    const compact = rule('.pr-file-dropzone--compact');
+    expect(compact).toContain('min-height: 96px');
+    expect(compact).toContain('padding: 16px');
+    expect(exactRule('.pr-file-dropzone--compact .pr-file-dropzone__content')).toContain(
+      'flex-direction: row',
+    );
+    expect(mediaRule('(max-width: 480px)', '.pr-file-dropzone--compact')).toContain(
+      'padding: 12px',
+    );
+  });
+
+  it('centres Notice actions on the first line only on a wide screen', () => {
+    const actions = mediaRule('(min-width: 640px)', '.pr-notice__actions');
+    expect(actions).toContain('min-height: 40px');
+    expect(actions).toContain('margin-block: calc((1.45em - 40px) / 2)');
+    const withActions = mediaRule('(min-width: 640px)', '.pr-notice--has-actions');
+    expect(withActions).toContain('row-gap: 10px');
+    expect(withActions).toContain('padding-block: 14px');
+    expect(
+      mediaRule('(min-width: 640px)', '.pr-notice--sm.pr-notice--has-actions'),
+    ).toContain('padding-block: 12px');
+    expect(rule('.pr-notice')).toContain('align-items: flex-start');
   });
 });
