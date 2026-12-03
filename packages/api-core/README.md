@@ -133,8 +133,16 @@ What the options guarantee:
     in a path without a host, a document or media file becomes `[file]` plus its extension
     (`/uploads/Juan%20Perez.pdf` → `/uploads/[file].pdf`), because people write names in file names.
     In a Supabase storage URL the bucket stays and every folder of the key becomes `[redacted]`.
-    Code files (`.js`, `.css`, `.json`) stay. A folder name in another object store is not masked.
-    Inside a longer sentence, a name with a raw space, `'` or `(` is masked only up to that character.
+    Punctuation after a file name stays (`….pdf: 409` → `[file].pdf: 409`). Code files (`.js`, `.css`,
+    `.json`) stay. A folder name in another object store is not masked. A path over 4000 characters
+    keeps its first segments, and the rest becomes one `[redacted]`.
+    Limit: inside a longer sentence a URL ends at a raw space, a quote, `<`, `>` or a backtick. A file
+    name with one of them (`O'Brien.pdf`) is not masked there. It is masked when the text is only the
+    URL, with or without a method, and has no raw space.
+  - It masks the piece of the response body that a JSON parse error quotes
+    (`Unexpected token 'J', "[redacted]"... is not valid JSON`, and the identifier in Safari's text).
+    The first character that V8 names, `undefined`, `[object Object]`, and the `<!DOCTYPE` or `<html`
+    of an HTML answer stay.
   - Key rules apply whatever the value type. Credential and raw-request keys (`token`, `session`,
     `cookie`, `authorization`, `apiKey`, `body`, `query`) are dropped. Money and identity keys
     (`amount`, `rfc`, `curp`, `clabe`, `phone`, `email`, `name` variants, `address`, `ip`,
@@ -245,7 +253,7 @@ An `await` between `Sentry.init` and the install loses the `console.error` of th
   the remembered errors still go as warnings. A real Error wins over a text-only log as
   the main error. A client that leaves (no `finish`) settles when its socket closes: one listener
   for each socket, none on the response. A process warning (`MaxListenersExceededWarning`,
-  `DeprecationWarning`), as text or as an object, is never remembered. `/_next` and
+  `DeprecationWarning`), as text or as an object, is never remembered. A cause that only quotes one is. `/_next` and
   `/_vercel` are ignored. The query, body, headers and raw ids never
   leave: the route is a template (`/api/weeks/:id/close`).
 - What `console.error` remembers: Error objects (also one level inside a plain
@@ -349,7 +357,8 @@ try { await save(); } catch (error) { reporter.reportUnexpected(error, { scope: 
 - `reportUnexpected` is the first statement of a catch block. It reports only
   `TypeError`, `SyntaxError`, `RangeError`, `ReferenceError` and zod errors, as a handled
   warning. It ignores network failures (`Failed to fetch`, `Load failed`,
-  `NetworkError when attempting…`, `cancelled`), `AbortError` and every other error
+  `NetworkError when attempting…`, Safari's `Fetch API cannot load <url> due to access control checks`,
+  `cancelled`), `AbortError` and every other error
   class, so our own business errors never reach Sentry. One report per key per 60 s,
   20 per page load; it never throws. Pass a getter (`sentry: () => sdk`) or a `capture`
   function when the SDK loads lazily: calls made before it is ready wait in a queue of 20

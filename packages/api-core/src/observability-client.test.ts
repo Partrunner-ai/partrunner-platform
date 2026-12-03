@@ -48,6 +48,8 @@ describe('isUnexpectedProgrammingError', () => {
       'cancelado',
       'Se ha perdido la conexión de red.',
       'Load failed (api.example.com)',
+      'Fetch API cannot load https://app.test/api/weeks?x=1 due to access control checks.',
+      'Fetch API cannot load https://app.test/api/weeks due to access control checks',
     ]) {
       expect(isUnexpectedProgrammingError(new TypeError(m))).toBe(false);
     }
@@ -61,9 +63,19 @@ describe('isUnexpectedProgrammingError', () => {
       'isCancelled is not a function',
       'x.aborted is not a function',
       'Cannot read properties of undefined (reading \'networkError\')',
+      'Bug: Fetch API cannot load https://app.test/a due to access control checks',
+      'Fetch API cannot load https://app.test/a due to access control checks of x.y',
+      'Fetch API cannot load',
     ]) {
       expect(isUnexpectedProgrammingError(new TypeError(m))).toBe(true);
     }
+  });
+
+  it('reads a long hostile message fast', () => {
+    const started = performance.now();
+    isUnexpectedProgrammingError(new TypeError(`Fetch API cannot load ${'x due to '.repeat(30_000)}`));
+    isUnexpectedProgrammingError(new TypeError(`Fetch API cannot load ${'x'.repeat(250_000)} due to`));
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it('rejects aborts, business errors, plain Errors and non-errors', () => {

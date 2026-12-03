@@ -125,20 +125,30 @@ const NUMERIC_SEGMENT = /^\d+$/;
 /** Long ids and tokens. The digit keeps long kebab-case route names readable. */
 const OPAQUE_SEGMENT = /^(?=[0-9a-z_-]*\d)[0-9a-z_-]{20,}$/i;
 /** Markers this module writes. Kept as they are so sanitising is idempotent. */
-const MARKER_SEGMENT = /^\[(?:id|token|redacted|file)\](?:\.[a-z0-9]{1,5})?$/i;
+const MARKER_SEGMENT = /^\[(?:id|token|redacted)\]$/;
 /**
  * A document or media file: its name is what the person who uploaded it wrote
  * (`Juan Perez INE.pdf`). A list, not any extension: `chat.postMessage`,
- * `main.js` and `orders.json` are routes.
+ * `main.js` and `orders.json` are routes. The extension ends at anything but a
+ * letter, a digit or one more extension. The second group is the punctuation of
+ * the sentence around it (`….pdf: 409`), when nothing else follows.
  */
 const UPLOADED_FILE =
-  /\.(pdf|xml|jpe?g|png|webp|gif|svg|hei[cf]|tiff?|bmp|docx?|xls[xmb]?|pptx?|od[tsp]|rtf|csv|tsv|txt|eml|msg|zip|rar|7z|mp4|mov|avi|webm|3gp|mp3|m4a|ogg|opus|wav|aac|cer|key|p12|pfx)(?:[\s(_~-].*)?$/i;
+  /\.(pdf|xml|jpe?g|png|webp|gif|svg|hei[cf]|tiff?|bmp|docx?|xls[xmb]?|pptx?|od[tsp]|rtf|csv|tsv|txt|eml|msg|zip|rar|7z|mp4|mov|avi|webm|3gp|mp3|m4a|ogg|opus|wav|aac|cer|key|p12|pfx)(?![a-z0-9]|\.[a-z0-9])([).,:;!\]]*$)?/i;
+
+/** `Juan Perez.PDF:` → `[file].pdf:`. Undefined when it is not an uploaded file. */
+function maskFileName(name: string): string | undefined {
+  const match = UPLOADED_FILE.exec(name);
+  return match ? `[file].${(match[1] ?? '').toLowerCase()}${match[2] ?? ''}` : undefined;
+}
+
 /**
  * A Supabase storage route up to its bucket. What follows is the object key:
- * folders and file name are data, whatever they look like.
+ * folders and file name are data, whatever they look like. A base URL that ends
+ * in a slash gives `//storage`.
  */
 const STORAGE_BUCKET =
-  /^\/storage\/v1\/(?:object\/(?:(?:upload\/sign|info\/(?:public|authenticated|sign)|list(?:-v2)?|public|sign|authenticated|info)\/)?|render\/image\/(?:public|sign|authenticated)\/|s3\/)[^/]+(?=\/|$)/i;
+  /^\/+storage\/+v1\/+(?:object\/+(?:(?:upload\/+sign|info\/+(?:public|authenticated|sign)|list(?:-v2)?|public|sign|authenticated|info)\/+)?|render\/+image\/+(?:public|sign|authenticated)\/+|s3\/+)[^/]+(?=\/|$)/i;
 
 /**
  * STF public links whose next path segment is a secret token:
@@ -247,42 +257,61 @@ function tokenSegmentIndexes(path: string, options: UrlScrubOptions): Set<number
 }
 
 /**
+ * Masks ids, tokens and segments with sensitive data. A path over
+ * `MAX_REDACT_LENGTH` keeps its first whole segments; the rest becomes one
+ * `[redacted]`.
+ */
+function sanitizeRoute(pathname: string, options: UrlScrubOptions): string {
+  if (pathname.length > MAX_REDACT_LENGTH) {
+    const cut = pathname.lastIndexOf('/', MAX_REDACT_LENGTH - 1) + 1;
+    const head = sanitizeRoute(pathname.slice(0, cut), options);
+    return `${head === '/' ? '' : head}/[redacted]`;
+  }
+  // Not `/\/+$/`: its cost is quadratic on a long run of slashes.
+  let end = pathname.length;
+  while (end > 0 && pathname[end - 1] === '/') end -= 1;
+  const path = pathname.slice(0, end) || '/';
+  const tokenIndexes = tokenSegmentIndexes(path, options);
+  return path
+    .split('/')
+    .map((segment, index) => {
+      if (!segment || MARKER_SEGMENT.test(segment)) return segment;
+      if (tokenIndexes.has(index)) return '[token]';
+      if (
+        UUID_SEGMENT.test(segment) ||
+        NUMERIC_SEGMENT.test(segment) ||
+        OPAQUE_SEGMENT.test(segment)
+      ) {
+        return '[id]';
+      }
+      const decoded = decodeSegment(segment);
+      return redactSensitiveText(decoded) === decoded ? segment : '[redacted]';
+    })
+    .join('/');
+}
+
+/** Masks uploaded file names and the folders of a storage key in a path. */
+function maskUploads(path: string): string {
+  const bucket = STORAGE_BUCKET.exec(path)?.[0];
+  const keyIndex = bucket === undefined ? Infinity : bucket.split('/').length;
+  return path
+    .split('/')
+    .map((segment, index) => {
+      if (!segment || MARKER_SEGMENT.test(segment)) return segment;
+      return maskFileName(decodeSegment(segment)) ?? (index >= keyIndex ? '[redacted]' : segment);
+    })
+    .join('/');
+}
+
+/**
  * Normalises a pathname: ids become `[id]`, the token of a token route becomes
  * `[token]`, a document or media file becomes `[file].pdf` (its extension), and
  * a segment with sensitive data or a folder of a storage key becomes
  * `[redacted]`. The result also groups errors by route instead of by record.
+ * A path over 4000 characters keeps its first segments only.
  */
 export function sanitizePath(pathname: string, options: UrlScrubOptions = {}): string {
-  const path = (pathname || '/').replace(/\/+$/, '') || '/';
-  const tokenIndexes = tokenSegmentIndexes(path, options);
-  const bucket = STORAGE_BUCKET.exec(path)?.[0];
-  const keyIndex = bucket === undefined ? Infinity : bucket.split('/').length;
-  return (
-    path
-      .split('/')
-      .map((segment, index) => {
-        if (!segment || MARKER_SEGMENT.test(segment)) return segment;
-        if (tokenIndexes.has(index)) return '[token]';
-        if (
-          UUID_SEGMENT.test(segment) ||
-          NUMERIC_SEGMENT.test(segment) ||
-          OPAQUE_SEGMENT.test(segment)
-        ) {
-          return '[id]';
-        }
-        let decoded = segment;
-        try {
-          decoded = decodeURIComponent(segment);
-        } catch {
-          /* Malformed encoding: evaluate the raw segment. */
-        }
-        const extension = UPLOADED_FILE.exec(decoded.trim())?.[1];
-        if (extension) return `[file].${extension.toLowerCase()}`;
-        if (index >= keyIndex) return '[redacted]';
-        return redactSensitiveText(decoded) === decoded ? segment : '[redacted]';
-      })
-      .join('/') || '/'
-  );
+  return maskUploads(sanitizeRoute(pathname || '/', options));
 }
 
 const ABSOLUTE_URL = /^[a-z][a-z0-9+.-]*:/i;
@@ -295,24 +324,40 @@ function safeOrigin(url: URL): string {
   return `${url.protocol}//[ip]${url.port ? `:${url.port}` : ''}`;
 }
 
-/**
- * Absolute or relative URL → same origin, sanitised path, no query string and
- * no hash. The query carries RFCs, folios and session tokens; it is dropped
- * whole. A URL that does not parse becomes `[unparsed-url]`.
- */
-export function sanitizeUrl(raw: string, options: UrlScrubOptions = {}): string {
-  if (!raw) return raw;
+/** `sanitizeUrl` without the mask of uploaded files and storage keys. */
+function sanitizeRouteUrl(raw: string, options: UrlScrubOptions): string {
   try {
     const url = new URL(raw, 'https://invalid.local');
     if (url.protocol !== 'http:' && url.protocol !== 'https:') {
       return `${url.protocol}[redacted]`;
     }
     const isAbsolute = ABSOLUTE_URL.test(raw) || raw.startsWith('//');
-    return `${isAbsolute ? safeOrigin(url) : ''}${sanitizePath(url.pathname, options)}`;
+    return `${isAbsolute ? safeOrigin(url) : ''}${sanitizeRoute(url.pathname, options)}`;
   } catch {
     // Fail closed: a URL that does not parse could still hold a token route.
     return '[unparsed-url]';
   }
+}
+
+/**
+ * Scheme and host. The path `//storage/v1/…` reads as a URL whose host is
+ * `storage`: there only the scheme matches, so the path keeps its storage route.
+ */
+const URL_ORIGIN = /^(?:https?:(?:\/\/(?!storage\/+v1\/)[^/]*)?|[^/]*)/i;
+
+/** `maskUploads` on the path of a URL, with or without a scheme and host. */
+function maskUrlUploads(url: string): string {
+  const origin = URL_ORIGIN.exec(url)?.[0] ?? '';
+  return `${origin}${maskUploads(url.slice(origin.length))}`;
+}
+
+/**
+ * Absolute or relative URL → same origin, sanitised path, no query string and
+ * no hash. The query carries RFCs, folios and session tokens; it is dropped
+ * whole. A URL that does not parse becomes `[unparsed-url]`.
+ */
+export function sanitizeUrl(raw: string, options: UrlScrubOptions = {}): string {
+  return raw ? maskUrlUploads(sanitizeRouteUrl(raw, options)) : raw;
 }
 
 /**
@@ -374,41 +419,75 @@ function cutDomSelectorAttributes(text: string): string {
   return index === -1 ? text : `${text.slice(0, index)}[…]`;
 }
 
-/**
- * The last segment when the whole text is one URL or path, with or without a
- * method (a span description). `'` and `(` are valid there (`O'Brien (1).pdf`),
- * but the patterns for URLs inside a sentence stop at them.
- */
-const LAST_SEGMENT = /^((?:[A-Z]{3,7} )?(?:https?:\/\/|\/)(?:[^\s?#]*\/)?)([^\s/?#]+)(?=[?#]|$)/i;
+/** Runs `clean` on every URL and path inside a text, with or without a scheme or host. */
+function replaceUrls(text: string, clean: (url: string) => string): string {
+  return text
+    .replace(EMBEDDED_URL, clean)
+    .replace(HOST_PATH, (_match, boundary: string, hostPath: string) => {
+      return `${boundary}${clean(`https://${hostPath}`).replace(/^https:\/\//, '')}`;
+    })
+    .replace(RELATIVE_PATH, (_match, boundary: string, path: string) => `${boundary}${clean(path)}`);
+}
 
-/** Only removes text: what is left goes through the same masking as before. */
-function maskLastFileName(text: string): string {
-  return text.replace(LAST_SEGMENT, (all: string, before: string, name: string) => {
-    const extension = UPLOADED_FILE.exec(name.replace(/%20/g, ' '))?.[1];
-    return extension ? `${before}[file].${extension.toLowerCase()}` : all;
-  });
+/**
+ * A text that is one URL or path, with or without a method (a span
+ * description): the method, and the URL without its query. `'` is valid there
+ * (`O'Brien.pdf`), but the patterns for URLs inside a sentence stop at it.
+ */
+const WHOLE_URL = /^((?:[A-Z]{3,7} )?)((?:https?:\/)?\/[^\s?#]*)(?:[?#]\S*)?$/i;
+
+/** Masks uploaded files and storage keys in the URLs of a text. */
+function maskTextUploads(text: string): string {
+  const whole = WHOLE_URL.exec(text);
+  return whole ? `${whole[1] ?? ''}${maskUrlUploads(whole[2] ?? '')}` : replaceUrls(text, maskUrlUploads);
+}
+
+// ── JSON parse errors ───────────────────────────────────────────────────────
+
+/** V8 writes `Unexpected token 'J', ..."x": Juan Pe"... is not valid JSON`. */
+const NOT_JSON_END = /("(?:\.\.\.)? is not valid JSON)/;
+const NOT_JSON_START = /Unexpected token [\s\S]{1,6}?, (?:\.\.\.)?"/;
+/** Safari writes `JSON Parse error: Unexpected identifier "Juan"`. */
+const JSON_IDENTIFIER = /(JSON Parse error: Unexpected identifier ")[^"]*/g;
+/** What a piece may show: a value that is a bug of the caller, or that the body is HTML. */
+const READABLE_PIECE = /^(?:undefined|NaN|Infinity|\[object Object\])$|^\s*<(?:!doctype|html)\b/i;
+
+/** Masks the piece of the response body that a JSON parse error quotes. */
+function maskJsonPiece(text: string): string {
+  // Even items are text, odd items are the end of a message.
+  const parts = text.split(NOT_JSON_END);
+  return parts
+    .map((part, index) => {
+      if (index % 2 === 1) return part;
+      const start = NOT_JSON_START.exec(part);
+      let from = start ? start.index + start[0].length : 0;
+      if (!start) {
+        // Without its start, a piece needs its end. A message cut short has only its start.
+        if (index === parts.length - 1) return part;
+        from = part.indexOf('"') + 1;
+        if (from === 0) return part;
+      }
+      const piece = part.slice(from);
+      const readable = READABLE_PIECE.exec(piece)?.[0] ?? '';
+      return `${part.slice(0, from)}${readable}${readable === piece ? '' : '[redacted]'}`;
+    })
+    .join('')
+    .replace(JSON_IDENTIFIER, '$1[redacted]');
 }
 
 /**
  * Cuts the text at the first SDK DOM-attribute selector, sanitises every URL
- * and path inside it (with or without a scheme or host), then redacts the
- * rest.
+ * and path inside it (with or without a scheme or host), redacts the rest, and
+ * masks the piece of a response body that a JSON parse error quotes.
  */
 export function scrubText(text: string, options: UrlScrubOptions = {}): string {
   if (!text) return text;
   const cut = cutDomSelectorAttributes(text);
   if (cut.length > MAX_REDACT_LENGTH) return mask(cut);
-  return redactSensitiveText(
-    maskLastFileName(cut)
-      .replace(EMBEDDED_URL, url => sanitizeUrl(url, options))
-      .replace(HOST_PATH, (_match, boundary: string, hostPath: string) => {
-        return `${boundary}${sanitizeUrl(`https://${hostPath}`, options).replace(/^https:\/\//, '')}`;
-      })
-      .replace(
-        RELATIVE_PATH,
-        (_match, boundary: string, path: string) => `${boundary}${sanitizeUrl(path, options)}`
-      )
-  );
+  const redacted = redactSensitiveText(replaceUrls(cut, url => sanitizeRouteUrl(url, options)));
+  // Last, because these only remove text. Before the redaction they could take
+  // the key away (`/a.pdf:token= <value>`) and leave its value readable.
+  return maskJsonPiece(maskTextUploads(redacted));
 }
 
 // ── Events ──────────────────────────────────────────────────────────────────

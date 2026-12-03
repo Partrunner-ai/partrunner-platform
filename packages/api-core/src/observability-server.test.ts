@@ -681,6 +681,22 @@ describe('process warnings', () => {
     ]);
   });
 
+  it.each([
+    ['an error-shaped object', ['failed', { message: 'db is down\n(node:41) ExperimentalWarning: x', code: '08006' }]],
+    ['a text', ['db is down\n(node:41) ExperimentalWarning: x']],
+    ['a text on one line', ['db is down (node:41) ExperimentalWarning: x']],
+  ])('keeps a cause that quotes a process warning: %s', async (_name, args) => {
+    const sentry = fakeSentry();
+    handle = installServerErrorCapture({ sentry });
+    await listen((_req, res) => {
+      console.error(...args);
+      res.statusCode = 500;
+      res.end('x');
+    });
+    await get('/api/a');
+    expect((sentry.captured[0]?.error as Error).message).toContain('db is down');
+  });
+
   it('keeps an unhandled rejection and a text that only talks about a warning', async () => {
     const sentry = fakeSentry();
     handle = installServerErrorCapture({ sentry });

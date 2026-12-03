@@ -82,6 +82,7 @@ const NETWORK_FAILURE_MESSAGE = new RegExp(
   '^(' +
     [
       'failed to fetch',
+      'fetch api cannot load \\S+ due to access control checks',
       'load failed',
       'networkerror when attempting to fetch resource',
       'network request failed',

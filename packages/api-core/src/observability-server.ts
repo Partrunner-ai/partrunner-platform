@@ -209,9 +209,12 @@ export function isIgnorableServerError(error: unknown): boolean {
   return typeof message === 'string' && CONTROL_FLOW_DIGESTS.some(d => message === d);
 }
 
-/** `(node:4) [DEP0169] DeprecationWarning: …`, as Node prints it, or the start of a warning's stack. */
+/**
+ * The whole text is a warning: `(node:4) [DEP0169] DeprecationWarning: …`, as Node prints it, or a
+ * warning's stack. A real cause can quote one on a later line.
+ */
 const PROCESS_WARNING_TEXT =
-  /(?:^|\s)\(node:\d+\) (?!UnhandledPromiseRejectionWarning)|^(?!UnhandledPromiseRejection)[A-Z]\w*Warning: /;
+  /^\(node:\d+\) (?:\[[^\]\s]+\] )?(?!UnhandledPromiseRejectionWarning)[^\s:]+: |^(?!UnhandledPromiseRejection)[A-Z]\w*Warning: /;
 
 /**
  * A process warning (`MaxListenersExceededWarning`, `DeprecationWarning`). Node prints it through
