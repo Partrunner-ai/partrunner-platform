@@ -224,22 +224,36 @@ export const onRequestError = Sentry.captureRequestError;
   `HandledServerError: HTTP <status> <METHOD> <route template>`) at level `error`,
   and the other distinct remembered errors as warnings, 3 reports at most. Status
   below 400 sends up to 3 distinct remembered errors as warnings. 4xx sends nothing.
-  `/_next` and `/_vercel` are ignored. The query, body, headers and raw ids never
+  An error captured earlier in the request (a minor one) does not hide the real cause:
+  the remembered errors still go as warnings. A real Error wins over a text-only log as
+  the main error. A client that leaves (no `finish`) settles on `close`. `/_next` and
+  `/_vercel` are ignored. The query, body, headers and raw ids never
   leave: the route is a template (`/api/weeks/:id/close`).
 - What `console.error` remembers: Error objects (also one level inside a plain
   object such as `{ err }`), error-shaped objects (only `message` and `code`, for
   example a Supabase error) and, when the call has no error at all, its first string
   argument as an Error named `LoggedError`. Text goes through the shared redaction
-  and is cut to 300 characters; every other argument is never read. Output is
+  and is cut to 300 characters; every other argument is never read. Free text can hold
+  names, so a text-only log of an answer below 400 is not sent unless you set
+  `reportTextLogs: true`. Output is
   unchanged and the hook never throws. Text alone is only reported inside a live
   request. For a logger that skips `console` (pino), call `rememberError(err)`.
 - An error logged outside a request, or after the response finished, is reported
   directly as a warning (with `waitUntil` when it exists). A late log of an Error that
   Sentry already took is skipped, and a later event for an Error this module sent is
   dropped, so nothing is sent twice.
-- A Sentry event processor marks the request as reported when an `error` or `fatal`
-  exception event is captured in it (`onRequestError`, a route wrapper, a manual
-  `captureException`).
+- The `preprocessEvent` hook of the SDK client (it runs inside `captureException`)
+  marks the request as reported when an `error` or `fatal` exception event is captured
+  in it (`onRequestError`, a route wrapper, a manual `captureException`), and marks the
+  Error as sent. It never drops an event: when in doubt a duplicate is sent. An SDK
+  without that hook gets an event processor that marks later. A request that began
+  before the install has no record: its logs wait `lateErrorDelayMs` like a log after
+  the response, and no synthetic 5xx is sent if an exception was captured meanwhile.
+- `ECONNRESET` and `EPIPE` are real causes when they come from an upstream or the
+  database. They are ignored only in a request whose client left.
+- The route template masks ids, files, long words and, outside `/api`, slugs of three
+  words or more. Set `staticSegments` (the route words that are code) to mask every
+  other segment.
 - Limits per instance: errors once per 60 s per key, warnings once per 60 minutes per
   key (bounded maps). The key holds the cause (name and a stable, redacted message),
   so two different failures of one route are two issues.

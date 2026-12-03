@@ -17,30 +17,48 @@ interface Captured {
   hint: CaptureHintLike | undefined;
 }
 
-/** A Sentry stand-in: it records captures and runs the event processors like the SDK does. */
-function fakeSentry() {
+/**
+ * A Sentry stand-in: it records captures, drops an Error it already took (as the SDK does), runs the
+ * `preprocessEvent` hooks synchronously and the event processors after. `sync: false` hides `on`.
+ */
+function fakeSentry(options: { sync?: boolean } = {}) {
   const captured: Captured[] = [];
   const processors: ServerEventProcessor[] = [];
+  const hooks: Array<(event: ServerEventLike, hint: object) => void> = [];
+  const taken = new WeakSet<object>();
   const flush = vi.fn(async (_timeout?: number) => true);
+  const client: Record<string, unknown> = {
+    addEventProcessor: (p: ServerEventProcessor) => {
+      processors.push(p);
+    },
+  };
+  if (options.sync !== false) {
+    client.on = (_hook: string, cb: (event: ServerEventLike, hint: object) => void) => {
+      hooks.push(cb);
+      return () => hooks.splice(hooks.indexOf(cb), 1);
+    };
+  }
   return {
     captured,
     captureException(error: unknown, hint?: CaptureHintLike) {
+      if (error && typeof error === 'object') {
+        if (taken.has(error)) return undefined;
+        taken.add(error);
+      }
       const event: ServerEventLike = {
         level: hint?.captureContext?.level ?? 'error',
         exception: { values: [{ mechanism: hint?.mechanism ? { type: hint.mechanism.type } : undefined }] },
       };
+      const eventHint = { originalException: error, captureContext: hint?.captureContext };
+      for (const h of hooks) h(event, eventHint);
       for (const p of processors) {
-        if (p(event, { originalException: error }) === null) return undefined;
+        if (p(event, eventHint) === null) return undefined;
       }
       captured.push({ error, hint });
       return 'id';
     },
     flush,
-    getClient: () => ({
-      addEventProcessor: (p: ServerEventProcessor) => {
-        processors.push(p);
-      },
-    }),
+    getClient: () => client,
   };
 }
 
@@ -352,9 +370,10 @@ describe('console.error hook and rememberError', () => {
 
   it('reports an Error outside any request directly, as a warning', async () => {
     const sentry = fakeSentry();
-    handle = installServerErrorCapture({ sentry });
+    handle = installServerErrorCapture({ sentry, lateErrorDelayMs: 10 });
     console.error('scheduler failed', new Error('cron broke'));
     console.error('scheduler failed', new Error('cron broke')); // limited
+    await tick(40);
     expect(sentry.captured).toHaveLength(1);
     expect(sentry.captured[0]!.hint?.captureContext?.level).toBe('warning');
     expect(sentry.flush).toHaveBeenCalled();
@@ -371,7 +390,7 @@ describe('console.error hook and rememberError', () => {
     handle = installServerErrorCapture({ sentry });
     const withDigest = (digest: string) => Object.assign(new Error('x'), { digest });
     const abort = Object.assign(new Error('The operation was aborted'), { name: 'AbortError' });
-    const reset = Object.assign(new Error('aborted'), { code: 'ECONNRESET' });
+    const reset = Object.assign(new Error('Premature close'), { code: 'ERR_STREAM_PREMATURE_CLOSE' });
     for (const e of [
       withDigest('NEXT_REDIRECT;replace;/x;307;'),
       withDigest('NEXT_NOT_FOUND'),
@@ -488,7 +507,7 @@ describe('rules from the review', () => {
     expect(waitUntil).toHaveBeenCalled();
   });
 
-  it('skips a late log of an Error that was reported meanwhile, and drops the later duplicate event', async () => {
+  it('skips a late log of an Error that was reported meanwhile, and keeps one event for an Error this module sent', async () => {
     const sentry = fakeSentry();
     handle = installServerErrorCapture({ sentry, lateErrorDelayMs: 20 });
     await listen(async (_req, res) => {

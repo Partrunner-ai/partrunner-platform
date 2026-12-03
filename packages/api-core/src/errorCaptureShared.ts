@@ -26,17 +26,27 @@ export interface CaptureHintLike {
   captureContext?: CaptureContextLike;
 }
 
+export interface RouteTemplateOptions extends UrlScrubOptions {
+  /**
+   * The route words that are code, not data. When given, every other segment becomes `:id`.
+   * Without it a heuristic masks what looks like an id, a token, a file or a slug.
+   */
+  staticSegments?: readonly string[];
+}
+
 /**
  * A route word is lower case and has no digit (`weekly-adjustment-review`);
  * an id, a token, an e-mail or an encoded value is not.
  */
-function isIdLike(segment: string): boolean {
+function isIdLike(segment: string, underApi: boolean): boolean {
   return (
     /\d/.test(segment) ||
     /[A-Z]/.test(segment) ||
-    segment.length >= 32 ||
-    segment.includes('%') ||
-    segment.includes('@')
+    (segment.length >= 20 && !/^[a-z]+(-[a-z]+)*$/.test(segment)) ||
+    /[%@.~+=]/.test(segment) ||
+    /^[0-9a-f]{8,}$/.test(segment) ||
+    // A page slug such as `juan-perez-lopez`. API route words stay: they are code.
+    (!underApi && /^[a-z]+(-[a-z]+){2,}$/.test(segment))
   );
 }
 
@@ -46,16 +56,23 @@ function isIdLike(segment: string): boolean {
  * Token routes (`/conductor/<token>`) become `/conductor/[token]` through the
  * shared scrubber. Never throws.
  */
-export function routeTemplate(url: string | undefined, options: UrlScrubOptions = {}): string {
+export function routeTemplate(url: string | undefined, options: RouteTemplateOptions = {}): string {
   try {
+    const { staticSegments, ...scrub } = options;
+    const known = staticSegments ? new Set(staticSegments) : undefined;
     const raw = typeof url === 'string' ? url : '';
     const pathname = new URL(raw, 'https://local.invalid').pathname;
-    const templated = pathname
-      .split('/')
-      .map(segment => (segment !== '' && isIdLike(segment) ? ':id' : segment))
+    const segments = pathname.split('/');
+    const underApi = segments[1] === 'api';
+    const templated = segments
+      .map(segment => {
+        if (segment === '') return segment;
+        if (known) return known.has(segment) ? segment : ':id';
+        return isIdLike(segment, underApi) ? ':id' : segment;
+      })
       .join('/');
     // Token routes (`/conductor/<token>`) are masked by position, whatever the segment looks like.
-    const masked = sanitizePath(templated, options);
+    const masked = sanitizePath(templated, scrub);
     return masked.length > MAX_TEMPLATE_LENGTH ? `${masked.slice(0, MAX_TEMPLATE_LENGTH)}…` : masked;
   } catch {
     return '/:unknown';
@@ -63,15 +80,20 @@ export function routeTemplate(url: string | undefined, options: UrlScrubOptions 
 }
 
 /**
- * A message cut short for grouping: the shared redaction runs FIRST (so an
- * e-mail, RFC, CURP or URL is masked as a whole), then ids and digits are
- * replaced. One group for the same failure, whatever the record.
+ * A message cut short for grouping: UUIDs and hex ids are replaced, then the
+ * shared redaction runs (so an e-mail, RFC, CURP, token route or URL is masked
+ * as a whole), then the digits. One group for the same failure, whatever the record.
  */
-export function stableMessage(message: unknown): string {
+export function stableMessage(message: unknown, options: UrlScrubOptions = {}): string {
   const text = typeof message === 'string' ? message : '';
+  // UUIDs and hex ids go first: the shared redaction would cut them into pieces.
+  const withoutIds = text
+    .slice(0, 500)
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '#')
+    .replace(/\b(?=[0-9a-f]*\d)[0-9a-f]{8,}\b/gi, '#');
   let redacted: string;
   try {
-    redacted = scrubText(text.slice(0, 500));
+    redacted = scrubText(withoutIds, options);
   } catch {
     redacted = '';
   }

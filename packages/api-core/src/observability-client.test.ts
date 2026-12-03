@@ -39,8 +39,30 @@ describe('isUnexpectedProgrammingError', () => {
       'NetworkError when attempting to fetch resource.',
       'cancelled',
       'The network connection was lost.',
+      'network error',
+      'Error in input stream',
+      'The request timed out.',
+      'Could not connect to the server.',
+      'A server with the specified hostname could not be found.',
+      'Importing a module script failed.',
+      'cancelado',
+      'Se ha perdido la conexión de red.',
+      'Load failed (api.example.com)',
     ]) {
       expect(isUnexpectedProgrammingError(new TypeError(m))).toBe(false);
+    }
+  });
+
+  it('keeps real bugs whose text only contains a network word', () => {
+    for (const m of [
+      "Cannot read properties of undefined (reading 'cancelled')",
+      "Cannot read properties of null (reading 'canceled_at')",
+      'order.canceled_at is not a function',
+      'isCancelled is not a function',
+      'x.aborted is not a function',
+      'Cannot read properties of undefined (reading \'networkError\')',
+    ]) {
+      expect(isUnexpectedProgrammingError(new TypeError(m))).toBe(true);
     }
   });
 

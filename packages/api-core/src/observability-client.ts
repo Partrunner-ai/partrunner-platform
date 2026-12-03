@@ -73,9 +73,43 @@ const PROGRAMMING_ERROR_NAMES = new Set([
   'ZodError',
 ]);
 
-/** Network failures of Chrome, Safari and Firefox, and cancelled requests. */
-const NETWORK_FAILURE =
-  /failed to fetch|load failed|networkerror|network request failed|network connection was lost|internet connection appears to be offline|fetch failed|cancell?ed|\baborted\b|\bcanceled\b/i;
+/**
+ * Network failures of Chrome, Safari and Firefox, and cancelled requests, as WHOLE messages. A search
+ * inside the text would hide real bugs ("reading 'cancelled'", `order.canceled_at`).
+ */
+const NETWORK_FAILURE_MESSAGE = new RegExp(
+  '^(' +
+    [
+      'failed to fetch',
+      'load failed',
+      'networkerror when attempting to fetch resource',
+      'network request failed',
+      'network error',
+      'the network connection was lost',
+      'the internet connection appears to be offline',
+      'fetch failed',
+      'error in input stream',
+      'the request timed out',
+      'could not connect to the server',
+      'a server with the specified hostname could not be found',
+      'importing a module script failed',
+      'failed to fetch dynamically imported module:.*',
+      'error loading dynamically imported module:.*',
+      'cancell?ed',
+      'cancelado',
+      'se ha perdido la conexi[oó]n de red',
+      'aborted',
+      'request aborted',
+      '(the )?(operation|user) (was )?aborted( a request)?',
+      'signal is aborted without reason',
+    ].join('|') +
+    ')( \\(.*\\))?\\.?$',
+  'i'
+);
+
+function isNetworkFailureMessage(message: string): boolean {
+  return NETWORK_FAILURE_MESSAGE.test(message.trim());
+}
 
 const MAX_PENDING = 20;
 
@@ -103,7 +137,7 @@ export function isUnexpectedProgrammingError(error: unknown): boolean {
     if (!PROGRAMMING_ERROR_NAMES.has(name)) return false;
     if (name === 'ZodError') return true;
     const message = (error as { message?: unknown }).message;
-    return !(typeof message === 'string' && NETWORK_FAILURE.test(message));
+    return !(typeof message === 'string' && isNetworkFailureMessage(message));
   } catch {
     return false;
   }

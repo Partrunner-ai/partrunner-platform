@@ -42,6 +42,7 @@ export interface ServerEventLike {
 }
 export interface ServerEventHintLike {
   originalException?: unknown;
+  captureContext?: unknown;
 }
 /** An event processor that keeps or drops (`null`) the event, whatever its full type. */
 export type ServerEventProcessor = <E extends ServerEventLike>(
@@ -55,7 +56,16 @@ export interface ServerErrorCaptureSentry {
   flush(timeout?: number): PromiseLike<unknown>;
   /** Used when `getClient()` is absent or returns no client. */
   addEventProcessor?(processor: ServerEventProcessor): unknown;
-  getClient?(): { addEventProcessor?(processor: ServerEventProcessor): unknown } | null | undefined;
+  getClient?():
+    | {
+        addEventProcessor?(processor: ServerEventProcessor): unknown;
+        /** `preprocessEvent` runs inside `captureException`, before any async processor. */
+        // The SDK types `on` as overloads per hook; this entry calls it with 'preprocessEvent' only.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        on?(hook: any, callback: any): unknown;
+      }
+    | null
+    | undefined;
 }
 
 /** A response that is an expected state, such as a 503 for a feature that is off. */
@@ -72,6 +82,13 @@ export interface ServerErrorCaptureOptions extends UrlScrubOptions {
   sentry: ServerErrorCaptureSentry;
   /** Wrap `console.error` to remember errors. Default true. */
   hookConsole?: boolean;
+  /**
+   * Report a text-only log (no Error, no error-shaped object) of a request that ended below 400.
+   * Default false: free text can hold names. A 5xx still uses text as the error when nothing else exists.
+   */
+  reportTextLogs?: boolean;
+  /** The route words that are code. When set, every other path segment is masked as `:id`. */
+  staticSegments?: readonly string[];
   /** Path prefixes that are never reported. Default `/_vercel` and `/_next`. */
   ignorePathPrefixes?: readonly string[];
   /**
@@ -109,7 +126,7 @@ interface RequestRecord {
   reported: boolean;
   /** Any exception event was captured in this request: flush before the function freezes. */
   captured: boolean;
-  /** The response has finished: later logs are reported directly. */
+  /** The response has finished or closed: later logs are reported directly. */
   finished: boolean;
 }
 
@@ -124,7 +141,7 @@ const OWN_MECHANISMS = ['auto.http.handled-5xx', 'auto.http.logged-error'];
 
 interface State {
   als: AsyncLocalStorage<RequestRecord>;
-  remember(error: unknown, fromText?: boolean): void;
+  remember(error: unknown, rank?: number): void;
   handle: ServerErrorCaptureHandle;
 }
 
@@ -152,16 +169,23 @@ const CONTROL_FLOW_DIGESTS = [
   'NEXT_PRERENDER_INTERRUPTED',
   'HANGING_PROMISE_REJECTION',
 ];
+// Stream codes that only a closed request or response produces. ECONNRESET and EPIPE are not here:
+// an upstream or a database can produce them too, so they are ignored only when the client left.
 const DISCONNECT_CODES = new Set([
-  'ECONNRESET',
-  'ECONNABORTED',
-  'EPIPE',
   'ERR_STREAM_PREMATURE_CLOSE',
   'ERR_STREAM_DESTROYED',
   'ABORT_ERR',
 ]);
 
-/** Next's control-flow errors, aborts and client disconnects are not failures. */
+const RESET_CODES = new Set(['ECONNRESET', 'ECONNABORTED', 'EPIPE']);
+
+/** A socket reset or a broken pipe: a client disconnect only when the client left this request. */
+export function isConnectionResetError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  return typeof code === 'string' && RESET_CODES.has(code);
+}
+
+/** Next's control-flow errors, aborts and stream closes are not failures. */
 export function isIgnorableServerError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const { name, message, digest, code } = error as {
@@ -211,38 +235,38 @@ function errorShaped(value: unknown, scrub: UrlScrubOptions): Error | undefined 
   return loggedError(`${message} (code ${codeText})`, scrub);
 }
 
+/** How much an entry is worth as the main error: text 0, an error-shaped object 1, an Error 2. */
+type Ranked = { error: Error; rank: number };
+
 /**
  * What a log call remembers: Error objects, also one level inside a plain
  * object; error-shaped objects; and, when there is none of those, the first
- * string argument (`fromText`).
+ * string argument (rank 0).
  */
-function rememberables(
-  args: readonly unknown[],
-  scrub: UrlScrubOptions
-): { errors: Error[]; fromText: boolean } {
-  const found: Error[] = [];
+function rememberables(args: readonly unknown[], scrub: UrlScrubOptions): Ranked[] {
+  const found: Ranked[] = [];
   for (const arg of args) {
     if (arg instanceof Error) {
-      found.push(arg);
+      found.push({ error: arg, rank: 2 });
       continue;
     }
     if (!isPlain(arg)) continue;
     const shaped = errorShaped(arg, scrub);
     if (shaped) {
-      found.push(shaped);
+      found.push({ error: shaped, rank: 1 });
       continue;
     }
     for (const value of Object.values(arg)) {
-      if (value instanceof Error) found.push(value);
+      if (value instanceof Error) found.push({ error: value, rank: 2 });
       else {
         const inner = errorShaped(value, scrub);
-        if (inner) found.push(inner);
+        if (inner) found.push({ error: inner, rank: 1 });
       }
     }
   }
-  if (found.length > 0) return { errors: found, fromText: false };
+  if (found.length > 0) return found;
   const text = args.find((arg): arg is string => typeof arg === 'string' && arg.trim() !== '');
-  return text ? { errors: [loggedError(text, scrub)], fromText: true } : { errors: [], fromText: false };
+  return text ? [{ error: loggedError(text, scrub), rank: 0 }] : [];
 }
 
 type WaitUntil = (promise: Promise<unknown>) => void;
@@ -254,10 +278,6 @@ function readWaitUntil(getWaitUntil: (() => WaitUntil | undefined) | undefined):
   } catch {
     return undefined;
   }
-}
-
-function causeKey(error: Error): string {
-  return `${error.name}|${stableMessage(error.message)}`;
 }
 
 function isIgnoredResponse(
@@ -292,6 +312,8 @@ export function installServerErrorCapture(
     warningWindowMs = WARNING_WINDOW_MS,
     flushTimeoutMs = 2000,
     lateErrorDelayMs = 250,
+    reportTextLogs = false,
+    staticSegments,
     getWaitUntil,
     now = Date.now,
     ...scrub
@@ -300,16 +322,27 @@ export function installServerErrorCapture(
   const warningLimiter: ReportLimiter = createReportLimiter(warningWindowMs, now);
   const als = new AsyncLocalStorage<RequestRecord>();
   const records = new WeakMap<object, RequestRecord>();
+  const ranks = new WeakMap<Error, number>();
   /** Error objects that Sentry already took, from anyone: nobody sends them twice. */
   const sentErrors = new WeakSet<object>();
+  let active = true;
+  /** True while this module is inside its own `captureException` call. */
+  let capturing = false;
+  /** When an exception event was captured with no request record (a request that began before install). */
+  let lastUnrecordedCaptureAt: number | undefined;
+  const causeKey = (error: Error): string => `${error.name}|${stableMessage(error.message, scrub)}`;
+  const routeOptions = { ...scrub, staticSegments };
 
   const capture = (error: Error, hint: CaptureHintLike): void => {
+    capturing = true;
     try {
-      sentErrors.add(error);
       // Each event carries its own context: nothing leaks from one event to the next.
       sentry.captureException(error, hint);
+      sentErrors.add(error);
     } catch {
       /* a report never breaks a request */
+    } finally {
+      capturing = false;
     }
   };
 
@@ -339,29 +372,58 @@ export function installServerErrorCapture(
     return true;
   };
 
+  /**
+   * Runs inside `captureException` (the `preprocessEvent` hook), so the record and `sentErrors`
+   * are set before the call returns. It only marks: it never drops an event.
+   */
+  const observe = (event: ServerEventLike, hint: ServerEventHintLike): void => {
+    try {
+      if (!active || !event?.exception?.values?.length) return;
+      const original = hint?.originalException;
+      if (original && typeof original === 'object') sentErrors.add(original);
+      const own = event.exception.values.some(v => OWN_MECHANISMS.includes(v.mechanism?.type ?? ''));
+      if (capturing || own) return;
+      const record = als.getStore();
+      if (!record) {
+        lastUnrecordedCaptureAt = now();
+        return;
+      }
+      record.captured = true;
+      const context = hint?.captureContext as { level?: unknown } | null | undefined;
+      const level = typeof context?.level === 'string' ? context.level : event.level;
+      if (level === undefined || level === 'error' || level === 'fatal') record.reported = true;
+    } catch {
+      /* the observer only observes */
+    }
+  };
+
   let inRemember = false;
-  const remember = (error: unknown, fromText = false): void => {
-    if (inRemember) return;
+  const remember = (error: unknown, rank = 2): void => {
+    if (!active || inRemember) return;
     inRemember = true;
     try {
       if (!(error instanceof Error) || isIgnorableServerError(error)) return;
       const record = als.getStore();
       if (record && !record.finished) {
         const key = causeKey(error);
-        const known = record.errors.some(e => e === error || (fromText && causeKey(e) === key));
-        if (!known && record.errors.length < MAX_REMEMBERED_ERRORS) record.errors.push(error);
+        const known = record.errors.some(e => e === error || (rank === 0 && causeKey(e) === key));
+        if (!known && record.errors.length < MAX_REMEMBERED_ERRORS) {
+          record.errors.push(error);
+          ranks.set(error, Math.max(rank, ranks.get(error) ?? 0));
+        }
         return;
       }
       // Text alone is reported only while a request can still carry it.
-      if (fromText) return;
+      if (rank === 0) return;
       // Outside any request, or after the response finished: report directly, as a warning.
-      const key = ['logged-error-direct', error.name, stableMessage(error.message)];
+      const key = ['logged-error-direct', error.name, stableMessage(error.message, scrub)];
       const send = (): void => {
+        if (!active) return;
         // Next logs an error that onRequestError reports: a late event of the same Error wins.
         if (sentErrors.has(error)) return;
         if (warn(error, key, { scope: record ? 'after-response' : 'outside-request' })) flush();
       };
-      if (record && lateErrorDelayMs > 0) {
+      if (lateErrorDelayMs > 0) {
         const delayed = new Promise<void>(resolve => {
           const timer = setTimeout(() => {
             try {
@@ -383,42 +445,33 @@ export function installServerErrorCapture(
     }
   };
 
-  const processor: ServerEventProcessor = (event, hint) => {
-    try {
-      if (!event.exception?.values?.length) return event;
-      const original = hint?.originalException;
-      const ours = event.exception.values.some(v =>
-        OWN_MECHANISMS.includes(v.mechanism?.type ?? '')
-      );
-      // The same Error was already sent by this module: drop the later, duplicate event.
-      if (!ours && original && typeof original === 'object' && sentErrors.has(original)) return null;
-      const record = als.getStore();
-      if (record) {
-        record.captured = true;
-        if (event.level === undefined || event.level === 'error' || event.level === 'fatal') {
-          record.reported = true;
-        }
-      }
-      if (original && typeof original === 'object') sentErrors.add(original);
-    } catch {
-      /* the processor only observes */
-    }
-    return event;
-  };
+  let removeObserver: (() => void) | undefined;
   try {
     const client = sentry.getClient?.();
-    if (client?.addEventProcessor) client.addEventProcessor(processor);
-    else sentry.addEventProcessor?.(processor);
+    if (client?.on) {
+      const off = client.on('preprocessEvent', observe);
+      if (typeof off === 'function') removeObserver = off as () => void;
+    } else {
+      // Without the sync hook the processor runs later: the marks come late, but nothing is dropped.
+      const processor: ServerEventProcessor = (event, hint) => {
+        observe(event, hint);
+        return event;
+      };
+      if (client?.addEventProcessor) client.addEventProcessor(processor);
+      else sentry.addEventProcessor?.(processor);
+    }
   } catch {
-    /* without the processor a thrown error may be reported twice: acceptable */
+    /* without the observer a thrown error may be reported twice: acceptable */
   }
 
   const onStart = (message: unknown): void => {
     try {
-      const { request } = message as { request?: object };
+      const { request, response } = message as { request?: object; response?: ServerResponse };
       if (!request) return;
       const record = newRecord();
       records.set(request, record);
+      // A client that leaves never fires `finish`: settle on `close` too (once: the record is deleted).
+      response?.once?.('close', () => settle(request as IncomingMessage, response, true));
       // The handler runs in this same execution context, right after this call.
       als.enterWith(record);
     } catch {
@@ -426,54 +479,69 @@ export function installServerErrorCapture(
     }
   };
 
-  const onFinish = (message: unknown): void => {
+  const settle = (request: IncomingMessage, response: ServerResponse, closedEarly: boolean): void => {
     try {
-      const { request, response } = message as { request?: IncomingMessage; response?: ServerResponse };
-      if (!request || !response) return;
-      // The first cold request can miss `start`: then there are no remembered errors.
-      const record = records.get(request) ?? newRecord();
+      if (!active) return;
+      const known = records.get(request);
+      // A request that began before the install, or a second call after the first settle.
+      if (!known && closedEarly) return;
+      const record = known ?? newRecord();
       records.delete(request);
       record.finished = true;
+      const errors = record.errors;
+      record.errors = [];
       const status = response.statusCode;
       const rawUrl = request.url ?? '';
       const rawPath = rawUrl.split('?')[0] ?? '';
       if (ignorePathPrefixes.some(prefix => rawPath.startsWith(prefix))) return;
       const method = /^[A-Z]{3,7}$/.test(request.method ?? '') ? (request.method as string) : 'GET';
-      const route = routeTemplate(rawUrl, scrub);
+      const route = routeTemplate(rawUrl, routeOptions);
       const tags = { status: String(status), route };
       let didCapture = record.captured;
 
-      // The distinct remembered errors that nobody sent yet, the latest first.
+      // The distinct remembered errors that nobody sent yet: a real Error first, the latest first.
       const fresh: Error[] = [];
       const seen = new Set<string>();
-      for (let i = record.errors.length - 1; i >= 0; i -= 1) {
-        const error = record.errors[i] as Error;
+      for (let i = errors.length - 1; i >= 0; i -= 1) {
+        const error = errors[i] as Error;
         const key = causeKey(error);
         if (sentErrors.has(error) || seen.has(key)) continue;
+        if (closedEarly && isConnectionResetError(error)) continue;
         seen.add(key);
         fresh.push(error);
       }
+      fresh.sort((a, b) => (ranks.get(b) ?? 2) - (ranks.get(a) ?? 2));
 
       let warnings: Error[] = [];
       if (status >= 500) {
-        if (!record.reported && !isIgnoredResponse(ignore, method, route, status)) {
-          let primary = fresh[0];
-          warnings = fresh.slice(1, MAX_REPORTS_PER_REQUEST);
-          if (!primary) {
-            primary = new Error(`HTTP ${status} ${method} ${route}`);
-            primary.name = 'HandledServerError';
-            // A stack that points into this package would only mislead.
-            primary.stack = `${primary.name}: ${primary.message}`;
+        if (!isIgnoredResponse(ignore, method, route, status)) {
+          let budget = MAX_REPORTS_PER_REQUEST;
+          const coldAlreadyReported =
+            !known && lastUnrecordedCaptureAt !== undefined && now() - lastUnrecordedCaptureAt < windowMs;
+          if (!record.reported && !coldAlreadyReported) {
+            let primary = fresh[0];
+            if (primary) fresh.shift();
+            else {
+              primary = new Error(`HTTP ${status} ${method} ${route}`);
+              primary.name = 'HandledServerError';
+              // A stack that points into this package would only mislead.
+              primary.stack = `${primary.name}: ${primary.message}`;
+            }
+            // The cause is part of the key: two failures of one route are two issues.
+            const fingerprint = ['handled-5xx', method, route, String(status), causeKey(primary)];
+            if (errorLimiter.claim(fingerprint)) {
+              capture(primary, hintFor('auto.http.handled-5xx', 'error', fingerprint, tags));
+              didCapture = true;
+            }
+            budget -= 1;
           }
-          // The cause is part of the key: two failures of one route are two issues.
-          const fingerprint = ['handled-5xx', method, route, String(status), causeKey(primary)];
-          if (errorLimiter.claim(fingerprint)) {
-            capture(primary, hintFor('auto.http.handled-5xx', 'error', fingerprint, tags));
-            didCapture = true;
-          }
+          // An earlier captured minor error must not hide the real cause: send the rest as warnings.
+          warnings = fresh.slice(0, budget);
         }
       } else if (status < 400) {
-        warnings = fresh.slice(0, MAX_REPORTS_PER_REQUEST);
+        warnings = fresh
+          .filter(error => reportTextLogs || (ranks.get(error) ?? 2) > 0)
+          .slice(0, MAX_REPORTS_PER_REQUEST);
       }
       for (const error of warnings) {
         if (warn(error, ['logged-error', method, route, causeKey(error)], tags)) didCapture = true;
@@ -482,6 +550,11 @@ export function installServerErrorCapture(
     } catch {
       /* never break the response */
     }
+  };
+
+  const onFinish = (message: unknown): void => {
+    const { request, response } = message as { request?: IncomingMessage; response?: ServerResponse };
+    if (request && response) settle(request, response, false);
   };
 
   dc.subscribe('http.server.request.start', onStart);
@@ -494,8 +567,7 @@ export function installServerErrorCapture(
     const original = originalConsoleError;
     hookedConsoleError = function (this: unknown, ...args: unknown[]) {
       try {
-        const { errors, fromText } = rememberables(args, scrub);
-        for (const error of errors) remember(error, fromText);
+        if (active) for (const { error, rank } of rememberables(args, scrub)) remember(error, rank);
       } catch {
         /* never break logging */
       }
@@ -506,10 +578,16 @@ export function installServerErrorCapture(
 
   const handle: ServerErrorCaptureHandle = {
     uninstall() {
+      active = false;
       dc.unsubscribe('http.server.request.start', onStart);
       dc.unsubscribe('http.server.response.finish', onFinish);
       if (hookedConsoleError && console.error === hookedConsoleError && originalConsoleError) {
         console.error = originalConsoleError;
+      }
+      try {
+        removeObserver?.();
+      } catch {
+        /* the observer is already inert */
       }
       dc.unsubscribe('@partrunner-ai/api-core/server-error-capture', keepAlive);
       delete stateChannel[STATE_SLOT];
