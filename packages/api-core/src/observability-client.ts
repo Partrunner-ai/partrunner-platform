@@ -5,7 +5,8 @@
  *    (`TypeError`, `SyntaxError`, `RangeError`, `ReferenceError`, zod errors) as
  *    warnings, and ignores network failures, aborts and our own business errors;
  *  - `installApiJsonParseCapture` reports a 2xx answer of our own `/api/` that is
- *    not JSON, once, at `Response.prototype.json()`.
+ *    not JSON, once, at `Response.prototype.json()`, and marks the parse failure of
+ *    a 4xx page or a login redirect as expected, so `reportUnexpected` ignores it.
  *
  * Sentry is injected: this entry has no SDK dependency and no `node:` import.
  * Both reports go through the SDK, so the app's `beforeSend` and the shared
@@ -278,7 +279,9 @@ declare const location: { origin?: string } | undefined;
 /**
  * Reports a same-origin `/api/` answer with a 2xx status whose `json()` fails
  * with a `SyntaxError`: `API answer is not JSON: GET /api/x 200`. The original
- * rejection reaches the caller unchanged. Aborts and an empty 204 are ignored,
+ * rejection reaches the caller unchanged. The failure of a 4xx page (except a 404 or 405
+ * of our own API) or of a login redirect is marked as expected for `reportUnexpected`.
+ * Aborts and an empty 204 are ignored,
  * and the body text is never read or sent. Idempotent. Returns an uninstall function.
  */
 export function installApiJsonParseCapture(
@@ -316,8 +319,12 @@ export function installApiJsonParseCapture(
     if (errorName(error) !== 'SyntaxError') return;
     const { status, url, redirected } = response;
     const isOwnApi = !!origin && typeof url === 'string' && url.startsWith(`${origin}/api/`);
-    // A 4xx page (413, 404) or a redirect to the login page: expected, not a bug of the screen.
-    if ((status >= 400 && status <= 499) || (redirected === true && origin && !isOwnApi && status < 500)) {
+    // Expected, not a bug of the screen: a 4xx page (413, 401) or a redirect to the login page.
+    // A 404 or 405 page of our own API is a route that does not exist, so the catch block reports it.
+    const isMissingRoute = isOwnApi && (status === 404 || status === 405);
+    const isExpected4xx = status >= 400 && status <= 499 && !isMissingRoute;
+    const isLoginRedirect = redirected === true && !!origin && !isOwnApi && status < 400;
+    if (isExpected4xx || isLoginRedirect) {
       settledParseErrors.add(error as object);
       return;
     }

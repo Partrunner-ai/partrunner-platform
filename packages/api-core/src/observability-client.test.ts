@@ -219,6 +219,8 @@ describe('installApiJsonParseCapture', () => {
   it.each([
     { name: 'a 4xx page', path: '/api/a', status: 413, redirected: false, reported: false },
     { name: 'a redirect to the login page', path: '/login', status: 200, redirected: true, reported: false },
+    { name: 'a missing route of our API', path: '/api/a', status: 404, redirected: false, reported: true },
+    { name: 'a 404 page outside our API', path: '/x', status: 404, redirected: false, reported: false },
     { name: 'a 5xx page', path: '/api/a', status: 502, redirected: false, reported: true },
     { name: 'a page that no redirect explains', path: '/login', status: 200, redirected: false, reported: true },
   ])('the catch block reports the SyntaxError of $name: $reported', async ({ path, status, redirected, reported }) => {
