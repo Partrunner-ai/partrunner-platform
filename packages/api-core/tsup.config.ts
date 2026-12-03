@@ -8,6 +8,8 @@ export default defineConfig({
     'src/week.ts',
     'src/feature-flags.ts',
     'src/observability.ts',
+    'src/observability-server.ts',
+    'src/observability-client.ts',
   ],
   format: ['esm', 'cjs'],
   dts: true,

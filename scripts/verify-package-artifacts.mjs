@@ -2945,6 +2945,8 @@ import { readFileSync } from 'node:fs';
 import * as apiCore from '@partrunner-ai/api-core';
 import * as apiFeatureFlags from '@partrunner-ai/api-core/feature-flags';
 import * as apiObservability from '@partrunner-ai/api-core/observability';
+import * as apiObservabilityClient from '@partrunner-ai/api-core/observability/client';
+import * as apiObservabilityServer from '@partrunner-ai/api-core/observability/server';
 import * as appRegistry from '@partrunner-ai/app-registry';
 import * as seamless from '@partrunner-ai/seamless';
 import * as shell from '@partrunner-ai/shell';
@@ -2958,6 +2960,10 @@ assert.equal(apiObservability.sanitizePath('/conductor/abc', { tokenRoutePrefixe
 assert.equal(apiObservability.sanitizePath('/afiliacion/abc'), '/afiliacion/[token]');
 assert.deepEqual([...apiObservability.DEFAULT_TOKEN_ROUTE_PREFIXES], ['/conductor', '/afiliacion']);
 assert.ok(Object.isFrozen(apiObservability.DEFAULT_TOKEN_ROUTE_PREFIXES));
+assert.equal(typeof apiObservabilityClient.createUnexpectedErrorReporter, 'function');
+assert.equal(typeof apiObservabilityClient.installApiJsonParseCapture, 'function');
+assert.equal(typeof apiObservabilityServer.installServerErrorCapture, 'function');
+assert.equal(typeof apiObservabilityServer.rememberError, 'function');
 assert.equal(typeof appRegistry.buildAppUrl, 'function');
 assert.equal(seamless.safeNextPath('//evil.example'), '/');
 assert.equal(typeof shell.AppShell, 'function');
@@ -2991,6 +2997,8 @@ const subpaths = require('./verify-subpaths.json');
 const apiCore = require('@partrunner-ai/api-core');
 const apiFeatureFlags = require('@partrunner-ai/api-core/feature-flags');
 const apiObservability = require('@partrunner-ai/api-core/observability');
+const apiObservabilityClient = require('@partrunner-ai/api-core/observability/client');
+const apiObservabilityServer = require('@partrunner-ai/api-core/observability/server');
 const appRegistry = require('@partrunner-ai/app-registry');
 const seamless = require('@partrunner-ai/seamless');
 const shell = require('@partrunner-ai/shell');
@@ -3004,6 +3012,10 @@ assert.equal(apiObservability.sanitizePath('/conductor/abc', { tokenRoutePrefixe
 assert.equal(apiObservability.sanitizePath('/afiliacion/abc'), '/afiliacion/[token]');
 assert.deepEqual([...apiObservability.DEFAULT_TOKEN_ROUTE_PREFIXES], ['/conductor', '/afiliacion']);
 assert.ok(Object.isFrozen(apiObservability.DEFAULT_TOKEN_ROUTE_PREFIXES));
+assert.equal(typeof apiObservabilityClient.createUnexpectedErrorReporter, 'function');
+assert.equal(typeof apiObservabilityClient.installApiJsonParseCapture, 'function');
+assert.equal(typeof apiObservabilityServer.installServerErrorCapture, 'function');
+assert.equal(typeof apiObservabilityServer.rememberError, 'function');
 assert.equal(typeof appRegistry.buildAppUrl, 'function');
 assert.equal(seamless.safeNextPath('//evil.example'), '/');
 assert.equal(typeof shell.AppShell, 'function');
@@ -3026,6 +3038,8 @@ import { type SchemaName } from '@partrunner-ai/api-core';
 import * as apiAuth from '@partrunner-ai/api-core/auth';
 import * as apiFeatureFlags from '@partrunner-ai/api-core/feature-flags';
 import * as apiObservability from '@partrunner-ai/api-core/observability';
+import * as apiObservabilityClient from '@partrunner-ai/api-core/observability/client';
+import * as apiObservabilityServer from '@partrunner-ai/api-core/observability/server';
 import { type HandlerOptions } from '@partrunner-ai/api-core/vercel';
 import * as apiWeek from '@partrunner-ai/api-core/week';
 import { APPS, type AppLink } from '@partrunner-ai/app-registry';
@@ -3116,6 +3130,8 @@ void [
   apiAuth,
   apiFeatureFlags,
   apiObservability,
+  apiObservabilityClient,
+  apiObservabilityServer,
   apiWeek,
   app,
   buildStandaloneUrl,
