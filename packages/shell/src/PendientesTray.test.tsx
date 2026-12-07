@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { GlobalHeader } from './GlobalHeader';
+import { cleanPendingPeople, cutPendienteTitle } from './PendienteCreateForm';
 import {
   StaffShellProvider,
   type StaffPendientesState,
@@ -625,5 +626,144 @@ describe('PendientesTray «Nuevo pendiente»', () => {
     expect((await screen.findByRole('status')).textContent).toBe(
       'Done: assigned to Ana López. Due tomorrow at 12:00.',
     );
+  });
+});
+
+describe('PendientesTray «Nuevo pendiente» review points', () => {
+  const people = [
+    { id: 'p1', name: 'Ana López', detail: 'ana@partrunner.ai' },
+    { id: 'p2', name: 'Bruno Díaz' },
+  ];
+  const creatable: StaffPendientesState = { ...pendientes, canCreate: true };
+
+  const open = async (overrides: Partial<StaffShellContextValue> = {}) => {
+    const user = userEvent.setup();
+    const createPendiente = vi.fn().mockResolvedValue({ ok: true });
+    renderHeader(
+      context({
+        pendientes: creatable,
+        loadPendingPeople: vi.fn().mockResolvedValue(people),
+        createPendiente,
+        ...overrides,
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: /^(Pendientes|To-dos)/ }));
+    await user.click(screen.getByRole('button', { name: /^(Nuevo pendiente|New to-do)$/ }));
+    return { user, createPendiente };
+  };
+  const search = () => screen.getByRole('combobox');
+  const task = () => screen.getByRole('textbox', { name: 'Qué hay que hacer' }) as HTMLTextAreaElement;
+
+  it('keeps the old header and footer links on the old contract', async () => {
+    const user = userEvent.setup();
+    const load = vi.fn().mockResolvedValue(people);
+    const create = vi.fn();
+    for (const overrides of [
+      { pendientes },
+      { pendientes: creatable, loadPendingPeople: load },
+      { pendientes: creatable, createPendiente: create },
+    ] as Array<Partial<StaffShellContextValue>>) {
+      const { unmount } = renderHeader(context(overrides));
+      await user.click(trigger());
+      const dialog = screen.getByRole('dialog');
+      expect(dialog.querySelector('.pr-pendientes__viewall')!.textContent).toBe('Ver todos en Inicio');
+      expect(dialog.querySelector('.pr-notifications__footer')!.textContent).toBe('Abrir Inicio');
+      expect(screen.queryByRole('button', { name: 'Nuevo pendiente' })).toBeNull();
+      unmount();
+    }
+  });
+
+  it('lets Escape close the tray when nothing is shown under the search', async () => {
+    await open({ loadPendingPeople: vi.fn().mockResolvedValue([]) });
+    await screen.findByText('No hay personas disponibles.');
+    expect(document.activeElement).toBe(search());
+    fireEvent.keyDown(search(), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('lets Escape with the list shown close only the list', async () => {
+    await open();
+    await screen.findByRole('listbox');
+    fireEvent.keyDown(search(), { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    // Nothing is shown now, so the next Escape reaches the tray.
+    fireEvent.keyDown(search(), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says at once when there is nobody to choose', async () => {
+    await open({ loadPendingPeople: vi.fn().mockResolvedValue([]) });
+    const hint = await screen.findByRole('status');
+    expect(hint.textContent).toBe('No hay personas disponibles.');
+    fireEvent.change(search(), { target: { value: 'ana' } });
+    expect(screen.getByRole('status').textContent).toBe('No hay personas disponibles.');
+    expect(screen.queryByText('No encontramos a esa persona.')).toBeNull();
+  });
+
+  it('says it in English too', async () => {
+    await open({
+      preferences: { locale: 'en', theme: 'system' },
+      loadPendingPeople: vi.fn().mockResolvedValue([]),
+    });
+    expect((await screen.findByRole('status')).textContent).toBe('No people available.');
+  });
+
+  it('turns a pasted line break into a space and never splits a surrogate pair', async () => {
+    await open();
+    await screen.findByRole('listbox');
+    fireEvent.change(task(), { target: { value: 'Llamar\r\na la\nflota' } });
+    expect(task().value).toBe('Llamar a la flota');
+    fireEvent.change(task(), { target: { value: `${'x'.repeat(139)}😀 fin` } });
+    expect(task().value).toBe('x'.repeat(139));
+  });
+
+  it('does not call onCreate when Enter is pressed on an invalid draft', async () => {
+    const { user, createPendiente } = await open();
+    await screen.findByRole('listbox');
+    // Text but no person.
+    await user.type(task(), 'Llamar a la flota{Enter}');
+    // Person but blank text.
+    await user.click(search());
+    await user.click(screen.getByRole('option', { name: /Ana López/ }));
+    await user.clear(task());
+    await user.type(task(), '   {Enter}');
+    fireEvent.submit(task().closest('form')!);
+    expect(createPendiente).not.toHaveBeenCalled();
+  });
+});
+
+describe('cleanPendingPeople', () => {
+  it('drops duplicate ids, blank ids and blank names, and trims', () => {
+    expect(
+      cleanPendingPeople([
+        { id: 'a', name: ' Ana ', detail: '  ' },
+        { id: 'a', name: 'Ana otra vez' },
+        { id: '', name: 'Sin id' },
+        { id: 'b', name: '   ' },
+        { id: 'c', name: 'Carla', detail: ' c@x.ai ' },
+        null,
+        'texto',
+        { id: 7, name: 'Número' },
+      ]),
+    ).toEqual([
+      { id: 'a', name: 'Ana' },
+      { id: 'c', name: 'Carla', detail: 'c@x.ai' },
+    ]);
+  });
+
+  it('returns an empty list for input that is not an array', () => {
+    for (const value of [undefined, null, 'x', 3, { id: 'a', name: 'Ana' }]) {
+      expect(cleanPendingPeople(value)).toEqual([]);
+    }
+  });
+});
+
+describe('cutPendienteTitle', () => {
+  it('keeps one line of at most 140 code units on a code point boundary', () => {
+    expect(cutPendienteTitle('a\rb\r\nc\nd')).toBe('a b c d');
+    expect(cutPendienteTitle('y'.repeat(150))).toHaveLength(140);
+    expect(cutPendienteTitle(`${'x'.repeat(138)}😀`)).toBe(`${'x'.repeat(138)}😀`);
+    expect(cutPendienteTitle(`${'x'.repeat(139)}😀`)).toBe('x'.repeat(139));
   });
 });

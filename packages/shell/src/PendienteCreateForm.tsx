@@ -44,6 +44,8 @@ export interface PendienteFormLabels {
   peopleError: string;
   retry: string;
   peopleEmpty: string;
+  /** The load worked but there is nobody to choose. */
+  peopleNone: string;
   clearAssignee: (name: string) => string;
   task: string;
   taskPlaceholder: string;
@@ -72,6 +74,18 @@ export function cleanPendingPeople(value: unknown): StaffPendingPerson[] {
     out.push(person);
   }
   return out;
+}
+
+/**
+ * Una sola línea de hasta `PENDIENTE_TITLE_MAX` unidades: un salto de línea pegado
+ * se vuelve espacio, y el corte no deja media pareja sustituta (un emoji partido).
+ */
+export function cutPendienteTitle(value: string): string {
+  const line = value.replace(/\r\n|\r|\n/g, ' ');
+  if (line.length <= PENDIENTE_TITLE_MAX) return line;
+  const cut = line.slice(0, PENDIENTE_TITLE_MAX);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
 }
 
 /** Sin acentos ni mayúsculas, y cada palabra de la búsqueda debe aparecer. */
@@ -151,8 +165,14 @@ export function PendienteCreateForm({
   );
   const safeActive = Math.min(active, Math.max(matches.length - 1, 0));
   const showOptions = listOpen && !draft.person && people.status === 'ready' && matches.length > 0;
+  const showNone = !draft.person && people.status === 'ready' && people.list.length === 0;
   const showNoMatch =
-    listOpen && !draft.person && people.status === 'ready' && matches.length === 0 && draft.query.trim() !== '';
+    listOpen &&
+    !draft.person &&
+    people.status === 'ready' &&
+    people.list.length > 0 &&
+    matches.length === 0 &&
+    draft.query.trim() !== '';
 
   useEffect(() => {
     setActive(0);
@@ -203,8 +223,8 @@ export function PendienteCreateForm({
       event.preventDefault();
       const person = showOptions ? matches[safeActive] : undefined;
       if (person) choose(person);
-    } else if (event.key === 'Escape' && listOpen) {
-      // The first Escape closes the list; the next one closes the tray.
+    } else if (event.key === 'Escape' && (showOptions || showNoMatch)) {
+      // Escape closes a visible list first; with nothing shown it closes the tray.
       event.stopPropagation();
       setListOpen(false);
     }
@@ -322,6 +342,10 @@ export function PendienteCreateForm({
                       {labels.retry}
                     </button>
                   </div>
+                ) : showNone ? (
+                  <p className="pr-pendientes__hint" data-tone="empty" role="status">
+                    {labels.peopleNone}
+                  </p>
                 ) : null}
                 {showOptions ? (
                   <ul
@@ -380,8 +404,7 @@ export function PendienteCreateForm({
               value={draft.title}
               onChange={(event) =>
                 onDraftChange({
-                  // One line: a pasted line break becomes a space.
-                  title: event.target.value.replace(/\r?\n/g, ' ').slice(0, PENDIENTE_TITLE_MAX),
+                  title: cutPendienteTitle(event.target.value),
                 })
               }
               onKeyDown={onTaskKey}
