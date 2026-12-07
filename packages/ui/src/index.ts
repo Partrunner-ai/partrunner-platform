@@ -311,6 +311,7 @@ export {
   ProgressRing,
   type ProgressBarProps,
   type ProgressBarSize,
+  type ProgressBarTone,
   type ProgressRingProps,
 } from './Progress';
 export { CopyField, type CopyFieldProps } from './CopyField';
@@ -323,6 +324,7 @@ export { Tooltip, type TooltipProps } from './Tooltip';
 export {
   PageHeader,
   type PageHeaderProps,
+  type PageHeaderDensity,
 } from './PageHeader';
 export {
   StatTile,
