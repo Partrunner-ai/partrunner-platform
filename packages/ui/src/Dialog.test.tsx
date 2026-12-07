@@ -484,4 +484,54 @@ describe('Dialog initial focus and hidden fields', () => {
     await user.tab();
     expect(document.activeElement).toBe(screen.getByLabelText('Oculto'));
   });
+
+  it('carries the two added sizes and keeps md as the default', () => {
+    for (const size of ['3xl', '5xl'] as const) {
+      const { unmount } = render(
+        <Dialog open onClose={() => {}} size={size} title="Ancho">
+          body
+        </Dialog>,
+      );
+      expect(document.querySelector(`.pr-dialog__panel--${size}`)).not.toBeNull();
+      unmount();
+    }
+    render(
+      <Dialog open onClose={() => {}} title="Por defecto">
+        body
+      </Dialog>,
+    );
+    expect(document.querySelector('.pr-dialog__panel--md')).not.toBeNull();
+  });
+
+  it('uses zIndex as a floor and still stacks a nested dialog above its parent', () => {
+    render(
+      <>
+        <Dialog open onClose={() => {}} title="Externo" zIndex={300}>
+          <input aria-label="Campo externo" />
+        </Dialog>
+        <Dialog open onClose={() => {}} title="Interno" zIndex={50}>
+          <input aria-label="Campo interno" />
+        </Dialog>
+      </>,
+    );
+    const roots = Array.from(document.querySelectorAll<HTMLElement>('.pr-dialog'));
+    expect(roots.map((root) => root.style.zIndex)).toEqual(['300', '320']);
+  });
+
+  it('puts focus in a dialog opened over another and closes only the top one on Escape', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Dialog open onClose={() => {}} title="Base">
+          <button type="button">Control base</button>
+        </Dialog>
+        <Dialog open onClose={() => {}} title="Encima" zIndex={500}>
+          <button type="button">Control encima</button>
+        </Dialog>
+      </>,
+    );
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Control encima'));
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Base', hidden: true })).toBeTruthy();
+  });
 });

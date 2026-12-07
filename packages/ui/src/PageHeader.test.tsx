@@ -42,4 +42,27 @@ describe('PageHeader', () => {
     expect(root.getAttribute('data-testid')).toBe('header-root');
     expect(root.className).toContain('pr-page-header');
   });
+
+  it('keeps the default markup when density is not set', () => {
+    const { container } = render(<PageHeader eyebrow="Finanzas" title="Cobranza" />);
+    const root = container.querySelector('header')!;
+    expect(root.hasAttribute('data-density')).toBe(false);
+    expect(container.querySelector('.pr-page-header__lead')).toBeNull();
+    expect(root.querySelector('.pr-page-header__text > .pr-page-header__eyebrow')).not.toBeNull();
+  });
+
+  it('puts the eyebrow chip and the title on one lead row in compact density', () => {
+    const { container, getByRole } = render(
+      <PageHeader density="compact" eyebrow="Finanzas" title="Cobranza" subtitle="Hoy" />,
+    );
+    expect(container.querySelector('header')!.getAttribute('data-density')).toBe('compact');
+    const lead = container.querySelector('.pr-page-header__lead')!;
+    expect(lead.querySelector('.pr-page-header__eyebrow')?.textContent).toBe('Finanzas');
+    expect(lead.contains(getByRole('heading', { level: 1, name: 'Cobranza' }))).toBe(true);
+  });
+
+  it('takes any node as the eyebrow chip', () => {
+    const { getByText } = render(<PageHeader eyebrow={<b>Nuevo</b>} title="Cobranza" />);
+    expect(getByText('Nuevo').closest('.pr-page-header__eyebrow')).not.toBeNull();
+  });
 });

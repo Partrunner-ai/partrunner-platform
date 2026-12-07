@@ -89,4 +89,48 @@ describe('Disclosure', () => {
     fireEvent.click(getByRole('button'));
     expect(getByRole('button').getAttribute('aria-expanded')).toBe('true');
   });
+
+  it('keeps the markup unchanged without headerAction', () => {
+    const { container } = render(<Disclosure title="Detalles">x</Disclosure>);
+    expect(container.querySelector('.pr-disclosure__header')).toBeNull();
+    expect(container.querySelector('.pr-disclosure__action')).toBeNull();
+  });
+
+  it('renders headerAction beside the toggle and a click on it does not toggle', () => {
+    const onAction = vi.fn();
+    const onOpenChange = vi.fn();
+    const { getByRole, container } = render(
+      <Disclosure
+        title="Filtros"
+        onOpenChange={onOpenChange}
+        headerAction={
+          <button type="button" onClick={onAction}>
+            Limpiar
+          </button>
+        }
+      >
+        x
+      </Disclosure>,
+    );
+    const toggle = getByRole('button', { name: 'Filtros' });
+    const action = getByRole('button', { name: 'Limpiar' });
+    expect(toggle.contains(action)).toBe(false);
+    expect(container.querySelector('.pr-disclosure__action')?.contains(action)).toBe(true);
+    fireEvent.click(action);
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it('takes a checkbox as the header action', () => {
+    const { getByRole } = render(
+      <Disclosure title="Rol" headerAction={<input type="checkbox" aria-label="Activo" />}>
+        x
+      </Disclosure>,
+    );
+    fireEvent.click(getByRole('checkbox', { name: 'Activo' }));
+    expect(getByRole('button', { name: 'Rol' }).getAttribute('aria-expanded')).toBe('false');
+  });
 });

@@ -227,6 +227,10 @@ the record has lines → one row of actions at the bottom (one primary, the rest
 </Dialog>
 ```
 
+A dialog has `size` (`sm` 380px, `md` 520px by default, `lg`, `xl`, `2xl`, `3xl`, `4xl`, `5xl` 1480px).
+A dialog opened over another one is already stacked above it; `zIndex` is only a floor, for a page
+with chrome above 100. Escape closes only the top dialog.
+
 One column. Labels above the fields. `FormField` wraps exactly one control and gives it the id
 and the ARIA attributes. Each `ValidationSummary` error names the `fieldId` of its control, so
 its link moves the focus there. Show the summary only after a failed submit. The primary button
@@ -440,6 +444,14 @@ Do not store class names in a map.
   12px (sm), was 12 and 8: a multi-line notice with actions is 4px (md) or 8px (sm) taller. A
   48px action (`Button size="lg"`) grows the notice and keeps about 5px from the border in md and about 3px in sm. Do not add
   a negative margin class (`-my-1`) to the button. Under 640px the actions wrap under the text.
+- `Avatar referrerPolicy="no-referrer"` goes to the photo request (Google profile photos need it); it
+  is not set by default. `colorSeed` (an id, an email) picks the tint instead of `name`, so the
+  colour survives a rename; `tone` still wins.
+- `ProgressBar tone` (`danger`, `warning`, `success`) sets the fill colour and replaces the
+  automatic green at 100%. `max` (default 100) sets the full value; `value` and the ARIA range
+  follow it.
+- `Disclosure headerAction` puts a button, checkbox or menu at the end of the header, next to the
+  toggle (not inside it). Clicking it does not open or close the panel. Give it its own accessible name.
 
 ## 4. Hierarchy and density
 
@@ -448,7 +460,7 @@ A good screen shows what matters first and makes the rest quiet. Use these limit
 | Rule | Limit |
 |---|---|
 | Page chrome above the first row of content (header, tabs, filters) | at most 25 % of a 1440 × 900 window |
-| `PageHeader` | a title; a `subtitle` only for the record's key fact; no `eyebrow` that repeats the menu or the tabs; no explanation paragraph |
+| `PageHeader` | `density="compact"` only for a workspace that must fit one screen (chat, planner); a title; a `subtitle` only for the record's key fact; no `eyebrow` that repeats the menu or the tabs; no explanation paragraph |
 | `Button variant="primary"` | one in each view (a dialog is its own view) |
 | Visible buttons in one row, card or toolbar | 2; the rest in a `DropdownMenu` |
 | Text levels in one region | 3: title, body, meta |

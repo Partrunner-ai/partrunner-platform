@@ -76,10 +76,15 @@ export const ProgressRing = forwardRef<HTMLDivElement, ProgressRingProps>(functi
 });
 
 export type ProgressBarSize = 'xs' | 'sm' | 'md';
+export type ProgressBarTone = 'default' | 'danger' | 'warning' | 'success';
 
 export interface ProgressBarProps extends HTMLAttributes<HTMLDivElement> {
-  /** 0–100. */
+  /** 0 to `max`. */
   value: number;
+  /** The value that means done. Default 100. `value` clamps between 0 and `max`. */
+  max?: number;
+  /** Fill colour from the semantic tokens. `default` is the brand accent. */
+  tone?: ProgressBarTone;
   size?: ProgressBarSize;
   /** Announced to assistive tech. */
   label?: string;
@@ -93,31 +98,34 @@ export interface ProgressBarProps extends HTMLAttributes<HTMLDivElement> {
 
 /** The quiet linear counterpart of `ProgressRing`, for table rows and cards. */
 export const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps>(function ProgressBar(
-  { value, size = 'sm', label, completeTone = true, className, ...rest },
+  { value, max = 100, tone = 'default', size = 'sm', label, completeTone = true, className, ...rest },
   ref,
 ) {
-  const clamped = clamp(value);
+  const safeMax = Number.isFinite(max) && max > 0 ? max : 100;
+  const clamped = Math.min(safeMax, Math.max(0, value));
+  const percent = (clamped / safeMax) * 100;
   return (
     <div
       ref={ref}
       role="progressbar"
       aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(clamped)}
+      aria-valuemax={safeMax}
+      aria-valuenow={safeMax === 100 ? Math.round(clamped) : clamped}
       /* A progressbar owes assistive tech a name; the percentage is the honest
          fallback when the app names nothing. */
-      aria-label={label ?? `${Math.round(clamped)}%`}
+      aria-label={label ?? `${Math.round(percent)}%`}
       className={[
         'pr-progress-bar',
         `pr-progress-bar--${size}`,
-        completeTone && clamped >= 100 ? 'pr-progress-bar--complete' : null,
+        tone !== 'default' ? `pr-progress-bar--${tone}` : null,
+        completeTone && tone === 'default' && percent >= 100 ? 'pr-progress-bar--complete' : null,
         className,
       ]
         .filter(Boolean)
         .join(' ')}
       {...rest}
     >
-      <span className="pr-progress-bar__fill" style={{ width: `${clamped}%` }} />
+      <span className="pr-progress-bar__fill" style={{ width: `${percent}%` }} />
     </div>
   );
 });

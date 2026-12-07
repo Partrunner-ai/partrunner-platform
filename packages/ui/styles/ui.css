@@ -435,7 +435,9 @@
 .pr-dialog__panel--xl { max-width: 960px; }
 /* The widest sizes provide room for tables and other dense dialog content. */
 .pr-dialog__panel--2xl { max-width: 1120px; }
+.pr-dialog__panel--3xl { max-width: 1220px; }
 .pr-dialog__panel--4xl { max-width: 1320px; }
+.pr-dialog__panel--5xl { max-width: 1480px; }
 
 /* A custom header owns its own padding and layout; the dialog only keeps it from
    scrolling with the body. */
@@ -3453,6 +3455,9 @@ button.pr-stepper__dot:focus-visible {
   transition: width 500ms var(--pr-ease, ease);
 }
 .pr-progress-bar--complete .pr-progress-bar__fill { background: var(--pr-success); }
+.pr-progress-bar--danger .pr-progress-bar__fill { background: var(--pr-danger); }
+.pr-progress-bar--warning .pr-progress-bar__fill { background: var(--pr-warning); }
+.pr-progress-bar--success .pr-progress-bar__fill { background: var(--pr-success); }
 
 @media (prefers-reduced-motion: reduce) {
   .pr-progress-ring__value { transition: none; }
@@ -3644,6 +3649,21 @@ button.pr-stepper__dot:focus-visible {
   gap: 8px;
 }
 
+/* Compact: the eyebrow sits inline before the title; less space below. */
+.pr-page-header[data-density='compact'] { gap: 12px; margin-block-end: 12px; }
+.pr-page-header__lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.pr-page-header__lead > .pr-page-header__eyebrow + .pr-page-header__title { margin-block-start: 0; }
+.pr-page-header[data-density='compact'] .pr-page-header__title { font-size: 24px; }
+.pr-page-header[data-density='compact'] .pr-page-header__subtitle {
+  margin-block-start: 4px;
+  font-size: 12px;
+}
+
 @media (min-width: 640px) {
   .pr-page-header {
     flex-direction: row;
@@ -3654,6 +3674,8 @@ button.pr-stepper__dot:focus-visible {
   .pr-page-header__title {
     font-size: 30px;
   }
+
+  .pr-page-header[data-density='compact'] .pr-page-header__subtitle { font-size: 14px; }
 }
 
 /* ───────────────────────── StatTile ───────────────────────── */
@@ -6060,6 +6082,10 @@ button.pr-stat-tile.pr-stat-tile--active:focus-visible {
 .pr-disclosure__title { font-size: 15px; font-weight: 650; line-height: 1.35; }
 .pr-disclosure__description { color: var(--pr-fg-muted); font-size: 13px; line-height: 1.4; }
 .pr-disclosure__trailing { display: inline-flex; flex: none; align-items: center; gap: 8px; }
+.pr-disclosure__header { display: flex; align-items: center; gap: 8px; }
+.pr-disclosure__header > .pr-disclosure__heading { flex: 1 1 auto; min-width: 0; }
+.pr-disclosure__action { display: inline-flex; flex: none; align-items: center; gap: 8px; padding-inline-end: 4px; }
+.pr-disclosure--card .pr-disclosure__action { padding-inline-end: 16px; }
 .pr-disclosure__panel { padding-block: 4px 16px; padding-inline: 30px 4px; }
 .pr-disclosure--card .pr-disclosure__panel { padding-block: 4px 16px; padding-inline: 42px 16px; }
 .pr-disclosure__panel[hidden] { display: none; }
