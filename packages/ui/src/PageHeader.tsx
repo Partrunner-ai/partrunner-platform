@@ -1,5 +1,7 @@
 import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
 
+export type PageHeaderDensity = 'default' | 'compact';
+
 export interface PageHeaderProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   /** Small uppercase label rendered above the title, in a soft chip. */
   eyebrow?: ReactNode;
@@ -9,6 +11,11 @@ export interface PageHeaderProps extends Omit<HTMLAttributes<HTMLElement>, 'titl
   subtitle?: ReactNode;
   /** Action area aligned to the end edge (buttons, filters, etc). */
   actions?: ReactNode;
+  /**
+   * `compact` for a viewport-constrained workspace: 12px under the header, the
+   * eyebrow inline before a 24px title, a tighter subtitle. Default `default`.
+   */
+  density?: PageHeaderDensity;
 }
 
 /**
@@ -23,18 +30,30 @@ export interface PageHeaderProps extends Omit<HTMLAttributes<HTMLElement>, 'titl
  * than fixed brand greys, so the header stays legible on any themed surface.
  */
 export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(
-  function PageHeader({ eyebrow, title, subtitle, actions, className, ...rest }, ref) {
+  function PageHeader({ eyebrow, title, subtitle, actions, density = 'default', className, ...rest }, ref) {
     return (
       <header
         ref={ref}
         {...rest}
+        data-density={density === 'compact' ? 'compact' : undefined}
         className={['pr-page-header', className].filter(Boolean).join(' ')}
       >
         <div className="pr-page-header__text">
-          {eyebrow != null && eyebrow !== false ? (
-            <span className="pr-page-header__eyebrow">{eyebrow}</span>
-          ) : null}
-          <h1 className="pr-page-header__title">{title}</h1>
+          {density === 'compact' ? (
+            <div className="pr-page-header__lead">
+              {eyebrow != null && eyebrow !== false ? (
+                <span className="pr-page-header__eyebrow">{eyebrow}</span>
+              ) : null}
+              <h1 className="pr-page-header__title">{title}</h1>
+            </div>
+          ) : (
+            <>
+              {eyebrow != null && eyebrow !== false ? (
+                <span className="pr-page-header__eyebrow">{eyebrow}</span>
+              ) : null}
+              <h1 className="pr-page-header__title">{title}</h1>
+            </>
+          )}
           {subtitle != null ? (
             <p className="pr-page-header__subtitle">{subtitle}</p>
           ) : null}

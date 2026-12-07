@@ -79,4 +79,24 @@ describe('Avatar', () => {
     expect(ref.current?.className).toContain('extra');
     expect(ref.current?.getAttribute('data-testid')).toBe('avatar');
   });
+
+  it('sets no referrer policy unless asked, and passes it to the photo when given', () => {
+    const plain = render(<Avatar name="Ana Operadora" src="https://x.test/a.png" />);
+    expect(plain.container.querySelector('img')!.hasAttribute('referrerpolicy')).toBe(false);
+    plain.unmount();
+    const { container } = render(
+      <Avatar name="Ana Operadora" src="https://x.test/a.png" referrerPolicy="no-referrer" />,
+    );
+    expect(container.querySelector('img')!.getAttribute('referrerpolicy')).toBe('no-referrer');
+  });
+
+  it('picks the tint from colorSeed instead of the name, and tone still wins', () => {
+    const seed = 'user-42';
+    const { getByRole, rerender } = render(<Avatar name="Ana Operadora" colorSeed={seed} />);
+    expect(getByRole('img').className).toContain(`pr-avatar--${toneFromString(seed)}`);
+    rerender(<Avatar name="Otro Nombre" colorSeed={seed} />);
+    expect(getByRole('img').className).toContain(`pr-avatar--${toneFromString(seed)}`);
+    rerender(<Avatar name="Ana Operadora" colorSeed={seed} tone="rose" />);
+    expect(getByRole('img').className).toContain('pr-avatar--rose');
+  });
 });

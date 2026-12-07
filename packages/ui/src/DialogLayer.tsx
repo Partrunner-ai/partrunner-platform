@@ -38,6 +38,11 @@ export interface DialogLayerProps {
   onClose: () => void;
   children: ReactNode;
   rootClassName?: string;
+  /**
+   * Lowest `z-index` of the layer root, set as an inline style. The stack still
+   * raises a layer above its parent, so this is a floor, never a ceiling.
+   */
+  zIndex?: number;
   backdropClassName?: string;
   panelClassName?: string;
   ariaLabel?: string;
@@ -332,6 +337,7 @@ export function DialogLayer({
   onClose,
   children,
   rootClassName,
+  zIndex,
   backdropClassName,
   panelClassName,
   ariaLabel,
@@ -407,7 +413,11 @@ export function DialogLayer({
   if (!open || !portal) return null;
 
   return createPortal(
-    <div ref={rootRef} className={rootClassName}>
+    <div
+      ref={rootRef}
+      className={rootClassName}
+      style={zIndex === undefined ? undefined : { zIndex }}
+    >
       <div
         aria-hidden="true"
         className={backdropClassName}

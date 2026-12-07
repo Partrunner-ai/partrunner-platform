@@ -11,6 +11,12 @@ export interface DisclosureProps extends Omit<HTMLAttributes<HTMLDivElement>, 't
   description?: ReactNode;
   /** Non-interactive content at the end of the header, such as a `Badge` or a count. */
   trailing?: ReactNode;
+  /**
+   * A control (button, checkbox, menu) beside the title, at the end of the header
+   * row. It sits next to the toggle button, not inside it, so a click on it does
+   * not open or close the panel. Give it its own accessible name.
+   */
+  headerAction?: ReactNode;
   /** Initial state when uncontrolled. */
   defaultOpen?: boolean;
   /** Controlled state. Pair it with `onOpenChange`. */
@@ -33,6 +39,7 @@ export const Disclosure = forwardRef<HTMLDivElement, DisclosureProps>(function D
     title,
     description,
     trailing,
+    headerAction,
     defaultOpen = false,
     open: openProp,
     onOpenChange,
@@ -50,6 +57,7 @@ export const Disclosure = forwardRef<HTMLDivElement, DisclosureProps>(function D
   const baseId = useId();
   const buttonId = `${baseId}-trigger`;
   const panelId = `${baseId}-panel`;
+  const hasAction = headerAction != null && headerAction !== false;
   const Heading = `h${headingLevel}` as 'h2' | 'h3' | 'h4';
 
   function toggle() {
@@ -57,6 +65,28 @@ export const Disclosure = forwardRef<HTMLDivElement, DisclosureProps>(function D
     if (!controlled) setInnerOpen(next);
     onOpenChange?.(next);
   }
+
+  const heading = (
+    <Heading className="pr-disclosure__heading">
+      <button
+        type="button"
+        id={buttonId}
+        className="pr-disclosure__trigger"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={toggle}
+      >
+        <ChevronRight size={18} aria-hidden className="pr-disclosure__chevron" />
+        <span className="pr-disclosure__text">
+          <span className="pr-disclosure__title">{title}</span>
+          {description != null ? (
+            <span className="pr-disclosure__description">{description}</span>
+          ) : null}
+        </span>
+        {trailing != null ? <span className="pr-disclosure__trailing">{trailing}</span> : null}
+      </button>
+    </Heading>
+  );
 
   return (
     <div
@@ -66,25 +96,14 @@ export const Disclosure = forwardRef<HTMLDivElement, DisclosureProps>(function D
       data-state={open ? 'open' : 'closed'}
       className={['pr-disclosure', `pr-disclosure--${variant}`, className].filter(Boolean).join(' ')}
     >
-      <Heading className="pr-disclosure__heading">
-        <button
-          type="button"
-          id={buttonId}
-          className="pr-disclosure__trigger"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={toggle}
-        >
-          <ChevronRight size={18} aria-hidden className="pr-disclosure__chevron" />
-          <span className="pr-disclosure__text">
-            <span className="pr-disclosure__title">{title}</span>
-            {description != null ? (
-              <span className="pr-disclosure__description">{description}</span>
-            ) : null}
-          </span>
-          {trailing != null ? <span className="pr-disclosure__trailing">{trailing}</span> : null}
-        </button>
-      </Heading>
+      {hasAction ? (
+        <div className="pr-disclosure__header">
+          {heading}
+          <div className="pr-disclosure__action">{headerAction}</div>
+        </div>
+      ) : (
+        heading
+      )}
       <div
         id={panelId}
         role="region"

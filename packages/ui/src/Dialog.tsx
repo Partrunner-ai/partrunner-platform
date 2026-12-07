@@ -2,7 +2,7 @@ import { useCallback, useId, type ReactNode, type RefObject } from 'react';
 import { X } from 'lucide-react';
 import { DialogLayer, isVisuallyHidden } from './DialogLayer';
 
-export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '4xl';
+export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl';
 
 export interface DialogProps {
   open: boolean;
@@ -10,7 +10,15 @@ export interface DialogProps {
   title: ReactNode;
   /** Rendered under the title and wired to `aria-describedby`. */
   description?: ReactNode;
+  /** Panel max width: 380, 520 (default), 720, 960, 1120, 1220, 1320 or 1480px. */
   size?: DialogSize;
+  /**
+   * Lowest stack level (CSS `z-index`) of this dialog. Default 100. A dialog opened
+   * above another one is already raised 20 above its parent; set this only when the
+   * dialog must sit above app chrome that is itself above 100. The stack never lets
+   * it go below the dialog it opened over.
+   */
+  zIndex?: number;
   /** Pinned to the bottom, outside the scrolling body. */
   footer?: ReactNode;
   /** Escape and backdrop clicks stop closing it — for a destructive confirm. */
@@ -52,6 +60,7 @@ export function Dialog({
   title,
   description,
   size = 'md',
+  zIndex,
   closeOnBackdrop = true,
   hideClose = false,
   headerSlot,
@@ -94,6 +103,7 @@ export function Dialog({
       ariaDescribedBy={description ? descriptionId : undefined}
       initialFocusRef={initialFocusRef}
       resolveInitialFocus={initialFocusRef ? undefined : resolveInitialFocus}
+      zIndex={zIndex}
       rootClassName="pr-dialog"
       backdropClassName="pr-dialog__backdrop"
       panelClassName={`pr-dialog__panel pr-dialog__panel--${size}${className ? ` ${className}` : ''}`}

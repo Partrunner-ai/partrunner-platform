@@ -1,6 +1,12 @@
 'use client';
 
-import { forwardRef, useEffect, useState, type HTMLAttributes } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useState,
+  type HTMLAttributes,
+  type HTMLAttributeReferrerPolicy,
+} from 'react';
 import { toneFromString, type TintTone } from './tone';
 
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg';
@@ -14,6 +20,17 @@ export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
   size?: AvatarSize;
   /** Defaults to a stable tint hashed from `name`. */
   tone?: TintTone;
+  /**
+   * Referrer policy of the photo request. Some hosts refuse a request that carries
+   * another origin's `Referer` (Google profile photos need `"no-referrer"`).
+   * Not set by default.
+   */
+  referrerPolicy?: HTMLAttributeReferrerPolicy;
+  /**
+   * Picks the tint instead of `name`, so one entity keeps one colour while its
+   * display name changes (an id or an email). Ignored when `tone` is set.
+   */
+  colorSeed?: string;
   /** Hides the avatar from assistive tech when the name is already visible beside it. */
   decorative?: boolean;
   /** Locale for upper-casing the initials. Defaults to the runtime locale. */
@@ -37,14 +54,25 @@ export function avatarInitials(name: string, locale?: string): string {
  * two disconnected letters.
  */
 export const Avatar = forwardRef<HTMLSpanElement, AvatarProps>(function Avatar(
-  { name, src, size = 'sm', tone, decorative = false, locale, className, ...rest },
+  {
+    name,
+    src,
+    size = 'sm',
+    tone,
+    decorative = false,
+    locale,
+    referrerPolicy,
+    colorSeed,
+    className,
+    ...rest
+  },
   ref,
 ) {
   const [imageFailed, setImageFailed] = useState(false);
   useEffect(() => {
     setImageFailed(false);
   }, [src]);
-  const resolvedTone = tone ?? toneFromString(name);
+  const resolvedTone = tone ?? toneFromString(colorSeed ?? name);
   const showImage = Boolean(src) && !imageFailed;
 
   return (
@@ -65,6 +93,7 @@ export const Avatar = forwardRef<HTMLSpanElement, AvatarProps>(function Avatar(
           className="pr-avatar__image"
           src={src}
           alt=""
+          referrerPolicy={referrerPolicy}
           onError={() => setImageFailed(true)}
         />
       ) : (
