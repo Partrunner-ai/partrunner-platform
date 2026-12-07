@@ -262,3 +262,26 @@ show «Lo tomo»; the promise must reject when the claim fails. On success the t
 calls `refreshPendientes` (or `refreshNotifications`). Without it, team rows show
 «Abrir». The optional `teamLabel` of the `pendientes` block names the team in the
 heading («De Finanzas, sin tomar»).
+
+## Creating a pendiente for someone else
+
+With `pendientes.canCreate: true` (only a strict `true` counts) and both
+context callbacks below, the tray header shows «Nuevo pendiente». It opens a
+short form in the same popover: «Para quién» (person search), «Qué hay que
+hacer» (up to 140 characters) and «Urgencia» (`alta`, `normal` or `baja`).
+«Ver todos en Inicio» then moves to the footer link.
+
+```ts
+loadPendingPeople?: () => Promise<StaffPendingPerson[]>; // { id, name, detail? }
+createPendiente?: (input: StaffPendingCreateInput) => Promise<StaffPendingCreateResult>;
+// input: { assigneeId, title, urgency }; result: { ok, message? }
+```
+
+The tray calls `loadPendingPeople` once, the first time the form opens, and
+keeps the list while it is mounted; it filters on the client without regard to
+case or accents. `createPendiente` gets the trimmed text. `{ ok: true, message }`
+shows «Listo: quedó para {name}.» plus `message`, then calls
+`refreshPendientes` (or `refreshNotifications`). `{ ok: false, message }` keeps
+the draft and shows `message`; a rejection shows a generic error. The shell
+holds no rule about who can receive a pendiente: the host decides.
+

@@ -183,6 +183,9 @@ export function GlobalHeader({
             onOpen={shell.refreshPendientes ?? shell.refreshNotifications}
             onClaim={shell.claimPendiente}
             onClaimed={shell.refreshPendientes ?? shell.refreshNotifications}
+            onLoadPeople={shell.loadPendingPeople}
+            onCreate={shell.createPendiente}
+            onCreated={shell.refreshPendientes ?? shell.refreshNotifications}
           />
         ) : null}
         <NotificationCenter

@@ -110,6 +110,8 @@ export function normalizePendientes(
     href: value.href,
   };
   if (isNonEmptyString(value.teamLabel) && value.teamLabel.trim().length <= 40) result.teamLabel = value.teamLabel.trim();
+  // Only a strict `true` turns on «Nuevo pendiente»; `"true"`, `1` or `false` leave the key out.
+  if (value.canCreate === true) result.canCreate = true;
   if (value.byApp !== undefined) {
     const byApp = normalizeByApp(value.byApp);
     if (byApp) return { ...result, byApp };
