@@ -1241,6 +1241,474 @@ a.pr-sidebar__brand:focus-visible {
 .pr-pendientes__more:hover {
   background: var(--pr-bg);
 }
+
+/* ---- «Nuevo pendiente» (form inside the same popover) ---- */
+/* Text tones that keep 4.5:1 on the white popover; dark mode uses the tokens as they are. */
+.pr-pendientes {
+  --pr-pendientes-danger-ink: color-mix(in srgb, var(--pr-danger) 78%, black);
+  --pr-pendientes-warning-ink: color-mix(in srgb, var(--pr-warning) 78%, black);
+}
+.dark .pr-pendientes {
+  --pr-pendientes-danger-ink: var(--pr-danger);
+  --pr-pendientes-warning-ink: var(--pr-warning);
+}
+.pr-pendientes__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--pr-radius-sm, 10px);
+  background: var(--pr-sidebar-active-bg, #1a1a1a);
+  color: var(--pr-accent, #fdd238);
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--pr-ease),
+    color 150ms var(--pr-ease),
+    transform 150ms var(--pr-ease);
+}
+/* Quiet secondary, like the row «Abrir»: the one strong button in the list
+   stays the first «Abrir». */
+.pr-pendientes__create {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 12px 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--pr-border);
+  border-radius: var(--pr-radius-md, 10px);
+  background: var(--pr-elevated);
+  color: var(--pr-fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--pr-ease),
+    transform 150ms var(--pr-ease);
+}
+.pr-pendientes__create:hover {
+  background: var(--pr-bg);
+}
+.pr-pendientes__submit:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pr-sidebar-active-bg, #1a1a1a) 86%, white);
+}
+.pr-pendientes__create:active,
+.pr-pendientes__submit:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.dark .pr-pendientes__submit {
+  background: var(--pr-accent);
+  color: var(--pr-accent-ink);
+}
+.dark .pr-pendientes__submit:hover:not(:disabled) {
+  background: var(--pr-accent-hover, var(--pr-accent));
+}
+.pr-pendientes__create:focus-visible,
+.pr-pendientes__submit:focus-visible,
+.pr-pendientes__back:focus-visible,
+.pr-pendientes__clear:focus-visible,
+.pr-pendientes__retry:focus-visible,
+.pr-pendientes__segment:focus-visible,
+.pr-pendientes__notice:focus-visible {
+  outline: none;
+  box-shadow: var(--pr-focus-ring);
+}
+.pr-pendientes__notice:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.pr-pendientes__formhead {
+  gap: 4px;
+  padding-left: 8px;
+}
+.pr-pendientes__back {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--pr-radius-sm, 10px);
+  background: transparent;
+  color: var(--pr-fg-muted);
+  cursor: pointer;
+  transition: background-color 150ms var(--pr-ease), color 150ms var(--pr-ease);
+}
+.pr-pendientes__back:hover:not(:disabled) {
+  background: var(--pr-bg);
+  color: var(--pr-fg);
+}
+.pr-pendientes__back:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pr-pendientes__notice {
+  margin: 12px 12px 4px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--pr-success) 30%, transparent);
+  border-radius: var(--pr-radius-sm, 10px);
+  background: color-mix(in srgb, var(--pr-success) 9%, var(--pr-elevated));
+  color: var(--pr-fg);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-wrap: pretty;
+  animation: pr-pendientes-in 180ms var(--pr-ease);
+}
+.pr-pendientes__notice > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--pr-success);
+}
+
+.pr-pendientes__form {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  animation: pr-pendientes-in 160ms var(--pr-ease);
+}
+.pr-pendientes__fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pr-pendientes__form-body {
+  /* The popover clips (`overflow: hidden`), so the people list sits in the
+     flow and the body scrolls; the submit row below always stays in view. */
+  max-height: min(440px, calc(100vh - 210px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.pr-pendientes__fieldset:disabled .pr-pendientes__form-body {
+  opacity: 0.7;
+}
+.pr-pendientes__field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pr-pendientes__label {
+  color: var(--pr-fg);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pr-pendientes__search,
+.pr-pendientes__textarea {
+  border: 1px solid var(--pr-border-strong, var(--pr-border));
+  border-radius: var(--pr-radius-sm, 10px);
+  background: var(--pr-surface, var(--pr-elevated));
+  transition: border-color 150ms var(--pr-ease), box-shadow 150ms var(--pr-ease);
+}
+.pr-pendientes__search {
+  height: 40px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pr-fg-faint);
+}
+.pr-pendientes__search:focus-within,
+.pr-pendientes__textarea:focus {
+  outline: none;
+  border-color: var(--pr-accent-strong, var(--pr-accent));
+  box-shadow: var(--pr-focus-ring);
+}
+.pr-pendientes__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pr-fg);
+  font: inherit;
+  font-size: 14px;
+}
+.pr-pendientes__input:focus {
+  outline: none;
+}
+.pr-pendientes__input::placeholder,
+.pr-pendientes__textarea::placeholder {
+  color: var(--pr-fg-faint);
+  opacity: 1;
+}
+.pr-pendientes__people {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--pr-border);
+  border-radius: var(--pr-radius-sm, 10px);
+  background: var(--pr-elevated);
+  box-shadow: var(--pr-shadow-sm);
+}
+.pr-pendientes__option {
+  min-height: 44px;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.pr-pendientes__option[data-active='true'] {
+  background: color-mix(in srgb, var(--pr-border) 75%, transparent);
+}
+.pr-pendientes__avatar {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pr-accent) 30%, var(--pr-elevated));
+  color: var(--pr-fg);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.pr-pendientes__person {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.pr-pendientes__person-name,
+.pr-pendientes__person-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pr-pendientes__person-name {
+  color: var(--pr-fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+.pr-pendientes__person-detail {
+  color: var(--pr-fg-muted);
+  font-size: 12px;
+}
+.pr-pendientes__chosen {
+  min-height: 48px;
+  padding: 6px 6px 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--pr-border-strong, var(--pr-border));
+  border-radius: var(--pr-radius-sm, 10px);
+  background: color-mix(in srgb, var(--pr-accent) 7%, var(--pr-elevated));
+}
+.pr-pendientes__clear {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pr-fg-muted);
+  cursor: pointer;
+  transition: background-color 150ms var(--pr-ease), color 150ms var(--pr-ease);
+}
+.pr-pendientes__clear:hover {
+  background: var(--pr-border);
+  color: var(--pr-fg);
+}
+.pr-pendientes__hint {
+  margin: 0;
+  padding: 2px 2px 0;
+  color: var(--pr-fg-muted);
+  font-size: 12px;
+}
+.pr-pendientes__hint[data-tone='error'] {
+  padding: 8px 6px 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: var(--pr-radius-sm, 10px);
+  background: color-mix(in srgb, var(--pr-danger) 8%, var(--pr-elevated));
+  color: var(--pr-pendientes-danger-ink);
+  font-weight: 500;
+}
+.pr-pendientes__retry {
+  flex-shrink: 0;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.pr-pendientes__retry:hover {
+  background: color-mix(in srgb, var(--pr-danger) 12%, transparent);
+}
+.pr-pendientes__textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 64px;
+  padding: 9px 12px;
+  resize: none;
+  color: var(--pr-fg);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.pr-pendientes__counter {
+  align-self: flex-end;
+  margin-top: -2px;
+  color: var(--pr-fg-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  transition: color 150ms var(--pr-ease);
+}
+.pr-pendientes__counter[data-near='near'] {
+  color: var(--pr-pendientes-warning-ink);
+  font-weight: 600;
+}
+.pr-pendientes__counter[data-near='full'] {
+  color: var(--pr-pendientes-danger-ink);
+  font-weight: 700;
+}
+.pr-pendientes__segmented {
+  padding: 3px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  border: 1px solid var(--pr-border);
+  border-radius: var(--pr-radius-sm, 10px);
+  background: color-mix(in srgb, var(--pr-border) 45%, var(--pr-bg));
+}
+.pr-pendientes__segment {
+  height: 32px;
+  min-width: 0;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pr-fg-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms var(--pr-ease), color 150ms var(--pr-ease), box-shadow 150ms var(--pr-ease);
+}
+.pr-pendientes__segment:hover {
+  color: var(--pr-fg);
+}
+.pr-pendientes__segment[aria-checked='true'] {
+  background: var(--pr-elevated);
+  color: var(--pr-fg);
+  box-shadow: 0 0 0 1px var(--pr-border), var(--pr-shadow-xs);
+}
+/* Dark: the elevated tone is almost the track tone. This mix keeps 3.2:1
+   against the track and 4.8:1 for the text. */
+.dark .pr-pendientes__segment[aria-checked='true'] {
+  background: color-mix(in srgb, var(--pr-fg) 36%, var(--pr-elevated));
+  box-shadow: none;
+}
+.pr-pendientes__segment[aria-checked='true']:focus-visible {
+  box-shadow: 0 0 0 1px var(--pr-border), var(--pr-focus-ring);
+}
+.pr-pendientes__segment-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--pr-fg-faint);
+}
+.pr-pendientes__segment[data-urgency='alta'] .pr-pendientes__segment-dot {
+  background: var(--pr-danger);
+}
+.pr-pendientes__segment[data-urgency='normal'] .pr-pendientes__segment-dot {
+  background: var(--pr-warning);
+}
+.pr-pendientes__form-error {
+  margin: 0;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--pr-danger) 28%, transparent);
+  border-radius: var(--pr-radius-sm, 10px);
+  background: color-mix(in srgb, var(--pr-danger) 8%, var(--pr-elevated));
+  color: var(--pr-pendientes-danger-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.pr-pendientes__form-error > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.pr-pendientes__form-footer {
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--pr-border);
+}
+.pr-pendientes__submit {
+  width: 100%;
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.pr-pendientes__submit:disabled {
+  background: var(--pr-border);
+  color: var(--pr-fg-faint);
+  cursor: not-allowed;
+}
+/* While it sends, the button keeps its color: it is busy, not unavailable. */
+.pr-pendientes__form[aria-busy='true'] .pr-pendientes__submit:disabled {
+  background: var(--pr-sidebar-active-bg, #1a1a1a);
+  color: var(--pr-accent, #fdd238);
+  opacity: 0.8;
+  cursor: progress;
+}
+.dark .pr-pendientes__form[aria-busy='true'] .pr-pendientes__submit:disabled {
+  background: var(--pr-accent);
+  color: var(--pr-accent-ink);
+}
+
+@keyframes pr-pendientes-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 .pr-nav__badge--team,
 .pr-nav__item[data-active='true'] .pr-nav__badge--team {
   /* Team only: light gray circle, dark number. */
@@ -1310,10 +1778,20 @@ a.pr-sidebar__brand:focus-visible {
   .pr-launcher__popover,
   .pr-usermenu__popover,
   .pr-notifications__popover,
+  .pr-pendientes__form,
+  .pr-pendientes__notice,
   /* Se calla el movimiento, NO el aviso: el conteo del badge sigue puesto y es
      lo que de verdad lleva la información. */
   .pr-notifications__bell[data-ringing='true'] {
     animation: none;
+  }
+  .pr-pendientes__create,
+  .pr-pendientes__submit {
+    transition: background-color 150ms var(--pr-ease), color 150ms var(--pr-ease);
+  }
+  .pr-pendientes__create:active,
+  .pr-pendientes__submit:active:not(:disabled) {
+    transform: none;
   }
 }
 

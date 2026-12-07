@@ -1,15 +1,36 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ListTodo } from 'lucide-react';
+import { Check, ChevronLeft, ListTodo, Plus } from 'lucide-react';
 import type {
   StaffLocale,
   StaffPendientesState,
+  StaffPendingCreateInput,
+  StaffPendingCreateResult,
   StaffPendingItem,
+  StaffPendingPerson,
   StaffShellMutation,
 } from './StaffShellContext';
+import {
+  EMPTY_PENDIENTE_DRAFT,
+  PendienteCreateForm,
+  cleanPendingPeople,
+  type PendienteDraft,
+  type PendienteFormLabels,
+  type PendingPeopleState,
+} from './PendienteCreateForm';
 import { formatPendingCount, isSafePendienteHref, pendingTone } from './pendientes';
 import { useDismiss } from './useDismiss';
 
-export interface PendientesTrayLabels {
+export interface PendientesTrayLabels extends PendienteFormLabels {
+  /** Botón del encabezado que abre el formulario. */
+  create: string;
+  /** Título del formulario. */
+  formTitle: string;
+  /** Regresa del formulario a la lista. */
+  back: string;
+  /** «Listo: quedó para Ana López.» */
+  created: (name: string) => string;
+  /** Error genérico al crear (excepción o rechazo sin texto). */
+  createError: string;
   trigger: string;
   title: string;
   mine: string;
@@ -40,6 +61,18 @@ export interface PendientesTrayProps {
   onClaim?: (id: string) => Promise<void>;
   /** Se llama tras tomar bien un pendiente, para pedir los datos otra vez. */
   onClaimed?: () => StaffShellMutation;
+  /**
+   * Personas para «Nuevo pendiente». Se llama una vez, al abrir el formulario
+   * por primera vez; la lista se guarda mientras la bandeja está montada.
+   */
+  onLoadPeople?: () => Promise<StaffPendingPerson[]>;
+  /**
+   * Crea un pendiente manual. El botón «Nuevo pendiente» sólo aparece con
+   * `pendientes.canCreate === true`, `onLoadPeople` y `onCreate`.
+   */
+  onCreate?: (input: StaffPendingCreateInput) => Promise<StaffPendingCreateResult>;
+  /** Se llama tras crear bien un pendiente, para pedir los datos otra vez. */
+  onCreated?: () => StaffShellMutation;
   labels?: Partial<PendientesTrayLabels>;
   className?: string;
 }
@@ -60,6 +93,28 @@ const MESSAGES: Record<StaffLocale, PendientesTrayLabels> = {
     claimError: 'No se pudo tomar. Intenta otra vez.',
     teamNamed: (name) => `De ${name}, sin tomar`,
     more: (count) => `y ${count} más`,
+    create: 'Nuevo pendiente',
+    formTitle: 'Nuevo pendiente',
+    back: 'Volver',
+    assignee: 'Para quién',
+    assigneePlaceholder: 'Buscar persona…',
+    peopleLoading: 'Cargando personas…',
+    peopleError: 'No pudimos cargar la lista de personas.',
+    retry: 'Reintentar',
+    peopleEmpty: 'No encontramos a esa persona.',
+    peopleNone: 'No hay personas disponibles.',
+    clearAssignee: (name) => `Quitar a ${name}`,
+    task: 'Qué hay que hacer',
+    taskPlaceholder: 'Confirmar la tarifa de la ruta 12 con la flota',
+    charCount: (count, max) => `${count}/${max}`,
+    urgency: 'Urgencia',
+    urgencyAlta: 'Alta',
+    urgencyNormal: 'Normal',
+    urgencyBaja: 'Baja',
+    submit: 'Crear pendiente',
+    submitting: 'Creando…',
+    created: (name) => `Listo: quedó para ${name}.`,
+    createError: 'No pudimos crear el pendiente. Intenta de nuevo.',
   },
   en: {
     trigger: 'To-dos',
@@ -76,6 +131,28 @@ const MESSAGES: Record<StaffLocale, PendientesTrayLabels> = {
     claimError: 'Could not take it. Try again.',
     teamNamed: (name) => `${name}, not taken`,
     more: (count) => `and ${count} more`,
+    create: 'New to-do',
+    formTitle: 'New to-do',
+    back: 'Back',
+    assignee: 'For whom',
+    assigneePlaceholder: 'Search for a person…',
+    peopleLoading: 'Loading people…',
+    peopleError: 'We could not load the list of people.',
+    retry: 'Try again',
+    peopleEmpty: 'We could not find that person.',
+    peopleNone: 'No people available.',
+    clearAssignee: (name) => `Remove ${name}`,
+    task: 'What needs to be done',
+    taskPlaceholder: 'Confirm the route 12 rate with the fleet',
+    charCount: (count, max) => `${count}/${max}`,
+    urgency: 'Urgency',
+    urgencyAlta: 'High',
+    urgencyNormal: 'Normal',
+    urgencyBaja: 'Low',
+    submit: 'Create to-do',
+    submitting: 'Creating…',
+    created: (name) => `Done: assigned to ${name}.`,
+    createError: 'We could not create the to-do. Try again.',
   },
 };
 
@@ -90,6 +167,9 @@ export function PendientesTray({
   onOpen,
   onClaim,
   onClaimed,
+  onLoadPeople,
+  onCreate,
+  onCreated,
   labels: labelOverrides,
   className,
 }: PendientesTrayProps) {
@@ -115,6 +195,103 @@ export function PendientesTray({
     if (open && !wasOpen.current) onOpen?.();
     wasOpen.current = open;
   }, [open, onOpen]);
+
+  // «Nuevo pendiente»: the draft and the view live here, so closing the
+  // popover (which unmounts it) keeps both.
+  const canCreate = pendientes.canCreate === true && onLoadPeople !== undefined && onCreate !== undefined;
+  const [view, setView] = useState<'list' | 'form'>('list');
+  const showForm = canCreate && view === 'form';
+  const [draft, setDraft] = useState<PendienteDraft>(EMPTY_PENDIENTE_DRAFT);
+  const [people, setPeople] = useState<PendingPeopleState>({ status: 'idle', list: [] });
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<string | null>(null);
+  const [focusSubmitKey, setFocusSubmitKey] = useState(0);
+  const createRef = useRef<HTMLButtonElement>(null);
+  const confirmationRef = useRef<HTMLParagraphElement>(null);
+  const pendingFocus = useRef<'create' | 'confirmation' | 'form' | null>(null);
+  const peopleLoading = useRef(false);
+  const submittingRef = useRef(false);
+
+  useEffect(() => {
+    if (!open) setConfirmation(null);
+  }, [open]);
+
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (!target || !open) return;
+    pendingFocus.current = null;
+    if (target === 'create') createRef.current?.focus();
+    else if (target === 'confirmation') confirmationRef.current?.focus();
+    else popoverRef.current?.querySelector<HTMLElement>('[data-first-field]')?.focus();
+  });
+
+  const loadPeople = useCallback(() => {
+    if (!onLoadPeople || peopleLoading.current) return;
+    peopleLoading.current = true;
+    setPeople((prev) => ({ ...prev, status: 'loading' }));
+    let request: Promise<StaffPendingPerson[]>;
+    try {
+      request = Promise.resolve(onLoadPeople());
+    } catch (error) {
+      request = Promise.reject(error);
+    }
+    request.then(
+      (list) => {
+        peopleLoading.current = false;
+        setPeople({ status: 'ready', list: cleanPendingPeople(list) });
+      },
+      () => {
+        peopleLoading.current = false;
+        setPeople({ status: 'error', list: [] });
+      },
+    );
+  }, [onLoadPeople]);
+
+  const openForm = () => {
+    setConfirmation(null);
+    setView('form');
+    pendingFocus.current = 'form';
+    if (people.status === 'idle' || people.status === 'error') loadPeople();
+  };
+
+  const backToList = () => {
+    setView('list');
+    pendingFocus.current = 'create';
+  };
+
+  const editDraft = (update: Partial<PendienteDraft>) => {
+    setDraft((prev) => ({ ...prev, ...update }));
+    setFormError(null);
+  };
+
+  const submitPendiente = async () => {
+    const person = draft.person;
+    const title = draft.title.trim();
+    if (!onCreate || submittingRef.current || !person || title === '') return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setFormError(null);
+    let result: StaffPendingCreateResult | undefined;
+    try {
+      result = await onCreate({ assigneeId: person.id, title, urgency: draft.urgency });
+    } catch {
+      result = undefined;
+    }
+    submittingRef.current = false;
+    setSubmitting(false);
+    const message = typeof result?.message === 'string' ? result.message.trim() : '';
+    if (result?.ok === true) {
+      setConfirmation(message ? `${labels.created(person.name)} ${message}` : labels.created(person.name));
+      setDraft(EMPTY_PENDIENTE_DRAFT);
+      setView('list');
+      pendingFocus.current = 'confirmation';
+      void onCreated?.();
+    } else {
+      setFormError(message || labels.createError);
+      setFocusSubmitKey((key) => key + 1);
+    }
+  };
 
   const tone = pendingTone({ mine, team });
   const triggerLabel = `${labels.trigger}: ${total}`;
@@ -233,6 +410,94 @@ export function PendientesTray({
     );
   };
 
+  const formView = (
+    <>
+      <div className="pr-notifications__header pr-pendientes__formhead">
+        <button
+          type="button"
+          className="pr-pendientes__back"
+          aria-label={labels.back}
+          title={labels.back}
+          disabled={submitting}
+          onClick={backToList}
+        >
+          <ChevronLeft size={18} aria-hidden />
+        </button>
+        <h2>{labels.formTitle}</h2>
+      </div>
+      <PendienteCreateForm
+        labels={labels}
+        draft={draft}
+        onDraftChange={editDraft}
+        people={people}
+        onRetryPeople={loadPeople}
+        submitting={submitting}
+        error={formError}
+        onSubmit={() => void submitPendiente()}
+        focusSubmitKey={focusSubmitKey}
+      />
+    </>
+  );
+
+  const listView = (
+    <>
+      <div className="pr-notifications__header">
+        <h2>{labels.title}</h2>
+        {canCreate ? (
+          <button
+            ref={createRef}
+            type="button"
+            className="pr-pendientes__create"
+            onClick={openForm}
+          >
+            <Plus size={16} aria-hidden />
+            {labels.create}
+          </button>
+        ) : (
+          safeHref && (
+            <a className="pr-pendientes__viewall" href={safeHref} onClick={close}>
+              {labels.viewAll}
+            </a>
+          )
+        )}
+      </div>
+
+      <div className="pr-notifications__list">
+        {confirmation ? (
+          <p
+            ref={confirmationRef}
+            className="pr-pendientes__notice"
+            role="status"
+            tabIndex={-1}
+          >
+            <Check size={16} aria-hidden />
+            <span>{confirmation}</span>
+          </p>
+        ) : null}
+        {loading && items.length === 0 ? (
+          <p className="pr-notifications__empty" role="status">
+            {labels.loading}
+          </p>
+        ) : total === 0 ? (
+          <p className="pr-notifications__empty">{labels.empty}</p>
+        ) : (
+          <>
+            {renderSection('mine', mine)}
+            {renderSection('team', team)}
+          </>
+        )}
+      </div>
+
+      {safeHref && (
+        // With «Nuevo pendiente» in the header, «Ver todos en Inicio» moves here
+        // and replaces «Abrir Inicio»: both went to the same place.
+        <a className="pr-notifications__footer" href={safeHref} onClick={close}>
+          {canCreate ? labels.viewAll : labels.openHome}
+        </a>
+      )}
+    </>
+  );
+
   return (
     <div
       ref={wrapperRef}
@@ -265,35 +530,7 @@ export function PendientesTray({
           aria-label={labels.title}
           tabIndex={-1}
         >
-          <div className="pr-notifications__header">
-            <h2>{labels.title}</h2>
-            {safeHref && (
-              <a className="pr-pendientes__viewall" href={safeHref} onClick={close}>
-                {labels.viewAll}
-              </a>
-            )}
-          </div>
-
-          <div className="pr-notifications__list">
-            {loading && items.length === 0 ? (
-              <p className="pr-notifications__empty" role="status">
-                {labels.loading}
-              </p>
-            ) : total === 0 ? (
-              <p className="pr-notifications__empty">{labels.empty}</p>
-            ) : (
-              <>
-                {renderSection('mine', mine)}
-                {renderSection('team', team)}
-              </>
-            )}
-          </div>
-
-          {safeHref && (
-            <a className="pr-notifications__footer" href={safeHref} onClick={close}>
-              {labels.openHome}
-            </a>
-          )}
+          {showForm ? formView : listView}
         </section>
       )}
     </div>

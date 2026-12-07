@@ -112,6 +112,38 @@ export interface StaffPendientesState {
   loading?: boolean;
   /** Nombre corto del equipo para el título «De <equipo>, sin tomar» (p. ej. «Finanzas»). */
   teamLabel?: string;
+  /**
+   * La persona puede crear un pendiente para otra persona del equipo («Nuevo
+   * pendiente»). Sólo `true` cuenta; el botón además pide `loadPendingPeople`
+   * y `createPendiente` en el contexto.
+   */
+  canCreate?: boolean;
+}
+
+/** Una persona a la que se le puede dejar un pendiente. */
+export interface StaffPendingPerson {
+  id: string;
+  name: string;
+  /** Dato de apoyo que se muestra tenue, p. ej. el correo. */
+  detail?: string;
+}
+
+export type StaffPendingUrgency = 'alta' | 'normal' | 'baja';
+
+export interface StaffPendingCreateInput {
+  assigneeId: string;
+  /** Ya recortado, de 1 a 140 caracteres. */
+  title: string;
+  urgency: StaffPendingUrgency;
+}
+
+export interface StaffPendingCreateResult {
+  ok: boolean;
+  /**
+   * Texto del anfitrión. Con `ok` se agrega a la confirmación («Vence mañana a
+   * las 12:00.»); sin `ok` es el motivo del rechazo.
+   */
+  message?: string;
 }
 
 /**
@@ -177,6 +209,18 @@ export interface StaffShellContextValue {
    * las filas del equipo sólo tienen «Abrir».
    */
   claimPendiente?: (id: string) => Promise<void>;
+  /**
+   * Las personas a las que se les puede dejar un pendiente. La bandeja lo llama
+   * una vez, al abrir el formulario «Nuevo pendiente» por primera vez, y guarda
+   * la lista mientras está montada. Debe rechazar si no pudo cargar.
+   */
+  loadPendingPeople?: () => Promise<StaffPendingPerson[]>;
+  /**
+   * Crea un pendiente manual para otra persona. Un rechazo esperado regresa
+   * `{ ok: false, message }`; una excepción se muestra como error genérico. Al
+   * terminar bien, la bandeja llama `refreshPendientes`.
+   */
+  createPendiente?: (input: StaffPendingCreateInput) => Promise<StaffPendingCreateResult>;
   signOut?: () => StaffShellMutation;
   /** Optional cross-app page index for the «Ir a» palette (`navigation="unified"`). */
   pages?: readonly StaffShellPage[];

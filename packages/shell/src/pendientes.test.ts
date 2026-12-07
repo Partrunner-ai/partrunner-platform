@@ -186,6 +186,21 @@ describe('pendientes in the snapshot', () => {
     }
   });
 
+  it('keeps canCreate only when it is strictly true', () => {
+    expect(normalizePendientes({ ...block, canCreate: true })!.canCreate).toBe(true);
+    for (const canCreate of [false, 'true', 1, null, {}, undefined]) {
+      const parsed = normalizePendientes({ ...block, canCreate });
+      expect(parsed && 'canCreate' in parsed).toBe(false);
+    }
+  });
+
+  it('carries canCreate through the snapshot parser', () => {
+    const on = parseStaffShellSnapshot({ ...snapshot, pendientes: { ...block, canCreate: true } });
+    expect(on.pendientes).toEqual({ ...block, canCreate: true });
+    const off = parseStaffShellSnapshot({ ...snapshot, pendientes: { ...block, canCreate: 'yes' } });
+    expect(off.pendientes).toEqual(block);
+  });
+
   it('normalizePendientes is usable on its own', () => {
     expect(normalizePendientes(block)).toEqual(block);
     expect(normalizePendientes(undefined)).toBeUndefined();
