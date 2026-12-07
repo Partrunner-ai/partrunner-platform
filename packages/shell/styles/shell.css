@@ -1252,7 +1252,6 @@ a.pr-sidebar__brand:focus-visible {
   --pr-pendientes-danger-ink: var(--pr-danger);
   --pr-pendientes-warning-ink: var(--pr-warning);
 }
-.pr-pendientes__create,
 .pr-pendientes__submit {
   display: inline-flex;
   align-items: center;
@@ -1271,13 +1270,32 @@ a.pr-sidebar__brand:focus-visible {
     color 150ms var(--pr-ease),
     transform 150ms var(--pr-ease);
 }
+/* Quiet secondary, like the row «Abrir»: the one strong button in the list
+   stays the first «Abrir». */
 .pr-pendientes__create {
   flex-shrink: 0;
   height: 32px;
   padding: 0 12px 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--pr-border);
+  border-radius: var(--pr-radius-md, 10px);
+  background: var(--pr-elevated);
+  color: var(--pr-fg);
+  font: inherit;
   font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--pr-ease),
+    transform 150ms var(--pr-ease);
 }
-.pr-pendientes__create:hover,
+.pr-pendientes__create:hover {
+  background: var(--pr-bg);
+}
 .pr-pendientes__submit:hover:not(:disabled) {
   background: color-mix(in srgb, var(--pr-sidebar-active-bg, #1a1a1a) 86%, white);
 }
@@ -1285,12 +1303,10 @@ a.pr-sidebar__brand:focus-visible {
 .pr-pendientes__submit:active:not(:disabled) {
   transform: scale(0.97);
 }
-.dark .pr-pendientes__create,
 .dark .pr-pendientes__submit {
   background: var(--pr-accent);
   color: var(--pr-accent-ink);
 }
-.dark .pr-pendientes__create:hover,
 .dark .pr-pendientes__submit:hover:not(:disabled) {
   background: var(--pr-accent-hover, var(--pr-accent));
 }
@@ -1614,6 +1630,12 @@ a.pr-sidebar__brand:focus-visible {
   background: var(--pr-elevated);
   color: var(--pr-fg);
   box-shadow: 0 0 0 1px var(--pr-border), var(--pr-shadow-xs);
+}
+/* Dark: the elevated tone is almost the track tone. This mix keeps 3.2:1
+   against the track and 4.8:1 for the text. */
+.dark .pr-pendientes__segment[aria-checked='true'] {
+  background: color-mix(in srgb, var(--pr-fg) 36%, var(--pr-elevated));
+  box-shadow: none;
 }
 .pr-pendientes__segment[aria-checked='true']:focus-visible {
   box-shadow: 0 0 0 1px var(--pr-border), var(--pr-focus-ring);
