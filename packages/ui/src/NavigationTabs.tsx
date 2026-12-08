@@ -1,7 +1,5 @@
 import {
   forwardRef,
-  useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   type ComponentType,
@@ -9,12 +7,23 @@ import {
   type HTMLAttributes,
   type ReactNode,
 } from 'react';
+import { alignItemInList, useBrowserLayoutEffect } from './alignInList';
+
+export type NavigationTabBadgeTone = 'default' | 'alert';
 
 interface NavigationTabItemBase {
   href: string;
   label: ReactNode;
   /** Optional compact count or status shown after the label. */
   badge?: ReactNode;
+  /** `alert` paints the badge in the danger tone, for a count someone must act on. Default `default`. */
+  badgeTone?: NavigationTabBadgeTone;
+  /**
+   * Extra route prefixes that also mark this tab current, for a tab whose pages live
+   * under other paths. Matched like `href`: the path itself or a descendant. The most
+   * specific match across all tabs still wins.
+   */
+  matches?: readonly string[];
   /** Show the package-owned badge placeholder while its value loads. */
   badgeLoading?: boolean;
   /** Optional accessible replacement for the visible badge value. */
@@ -67,34 +76,6 @@ const DefaultLink: NavigationTabsLinkComponent = ({ href, children, ...props }) 
   </a>
 );
 
-const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-// Keep one device-rounded pixel beyond the four-pixel ring when scrolling.
-const FOCUS_CLEARANCE = 5;
-
-function alignNavigationItem(list: HTMLUListElement, item: HTMLLIElement) {
-  if (list.clientWidth === 0) return;
-
-  const listBox = list.getBoundingClientRect();
-  const itemBox = item.getBoundingClientRect();
-  const visibleLeft = listBox.left + FOCUS_CLEARANCE;
-  const visibleRight = listBox.right - FOCUS_CLEARANCE;
-  let nextLeft: number | null = null;
-
-  if (itemBox.left < visibleLeft) {
-    nextLeft = list.scrollLeft - (visibleLeft - itemBox.left);
-  } else if (itemBox.right > visibleRight) {
-    nextLeft = list.scrollLeft + (itemBox.right - visibleRight);
-  }
-  if (nextLeft === null) return;
-
-  const safeLeft = Math.max(0, nextLeft);
-  if (typeof list.scrollTo === 'function') {
-    list.scrollTo({ left: safeLeft, behavior: 'auto' });
-  } else {
-    list.scrollLeft = safeLeft;
-  }
-}
-
 function normalizeRoutePath(value: string): string | null {
   const path = value.split('?')[0]!.split('#')[0]!;
   if (!path.startsWith('/')) return null;
@@ -111,6 +92,21 @@ function itemMatches(currentPath: string, item: NavigationTabItem): boolean {
   return current === target || current.startsWith(`${target}/`);
 }
 
+/** Length of the longest route this item owns for the path, or -1 for no match. */
+function matchLength(currentPath: string, item: NavigationTabItem): number {
+  if (item.external) return -1;
+  let best = itemMatches(currentPath, item) ? (normalizeRoutePath(item.href)?.length ?? 0) : -1;
+  const current = normalizeRoutePath(currentPath);
+  if (!current) return best;
+  for (const prefix of item.matches ?? []) {
+    const target = normalizeRoutePath(prefix);
+    if (!target) continue;
+    const hit = target === '/' ? current === '/' : current === target || current.startsWith(`${target}/`);
+    if (hit) best = Math.max(best, target.length);
+  }
+  return best;
+}
+
 /** Resolve one current route owner. The most specific matching href wins. */
 export function resolveActiveNavigationHref(
   currentPath: string,
@@ -120,8 +116,8 @@ export function resolveActiveNavigationHref(
   let activeLength = -1;
 
   for (const item of items) {
-    if (!itemMatches(currentPath, item)) continue;
-    const length = normalizeRoutePath(item.href)?.length ?? 0;
+    const length = matchLength(currentPath, item);
+    if (length < 0) continue;
     if (length > activeLength) {
       activeHref = item.href;
       activeLength = length;
@@ -161,7 +157,7 @@ export const NavigationTabs = forwardRef<HTMLElement, NavigationTabsProps>(
           focusedElement && list.contains(focusedElement)
             ? focusedElement.closest<HTMLLIElement>('.pr-navigation-tabs__item')
             : null;
-        alignNavigationItem(list, focusedItem ?? activeItem);
+        alignItemInList(list, focusedItem ?? activeItem);
       };
 
       alignCurrentItem();
@@ -197,6 +193,7 @@ export const NavigationTabs = forwardRef<HTMLElement, NavigationTabsProps>(
                     className="pr-navigation-tabs__badge"
                     data-slot="navigation-tab-badge"
                     data-loading={item.badgeLoading ? '' : undefined}
+                    data-tone={item.badgeTone === 'alert' ? 'alert' : undefined}
                     aria-hidden={item.badgeLoading ? true : undefined}
                     aria-label={
                       !item.badgeLoading && item.badgeAriaLabel
@@ -217,7 +214,7 @@ export const NavigationTabs = forwardRef<HTMLElement, NavigationTabsProps>(
                 data-active={active ? '' : undefined}
                 onFocus={(event) => {
                   const list = listRef.current;
-                  if (list) alignNavigationItem(list, event.currentTarget);
+                  if (list) alignItemInList(list, event.currentTarget);
                 }}
               >
                 {item.external ? (

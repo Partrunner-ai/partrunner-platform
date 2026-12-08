@@ -8,7 +8,9 @@ import {
   type TdHTMLAttributes,
   type ThHTMLAttributes,
 } from 'react';
+import { ArrowDown, ArrowUp, ChevronsUpDown, Info } from 'lucide-react';
 import { EmptyState } from './Feedback';
+import { Tooltip } from './Tooltip';
 import type { TableDensity } from './Table';
 
 /** @internal The table modifier class for a density; `default` has none. */
@@ -277,6 +279,90 @@ export const TableHead = forwardRef<HTMLTableCellElement, TableHeadProps>(functi
     />
   );
 });
+
+export type TableSortDir = 'asc' | 'desc';
+
+/** The next sort after a click: the first direction, then the opposite, then none. */
+export function nextTableSort(
+  current: TableSortDir | null | undefined,
+  defaultDir: TableSortDir = 'asc',
+): TableSortDir | null {
+  const opposite: TableSortDir = defaultDir === 'asc' ? 'desc' : 'asc';
+  if (!current) return defaultDir;
+  return current === defaultDir ? opposite : null;
+}
+
+export interface TableSortHeadProps extends TableHeadProps {
+  /** Makes the header a sort button. Without it the cell is a plain `TableHead`. */
+  sortable?: boolean;
+  /** The direction this column is sorted in, or `null` / `undefined` when it is not the sorted one. */
+  sortDir?: TableSortDir | null;
+  /** The direction of the first click. Default `asc`. */
+  sortDefaultDir?: TableSortDir;
+  /** Called with the next direction (default, then opposite, then `null` for no sort). */
+  onSortChange?: (next: TableSortDir | null) => void;
+  /** A small info hint next to the label, shown in a `Tooltip`. */
+  tooltip?: ReactNode;
+}
+
+/**
+ * A `TableHead` that can sort. It sets `aria-sort` and renders a button with a sort
+ * icon; it does not sort rows. Use it in a custom table body; `Table` uses it for
+ * columns with `sortable`.
+ */
+export const TableSortHead = forwardRef<HTMLTableCellElement, TableSortHeadProps>(
+  function TableSortHead(
+    {
+      sortable = false,
+      sortDir,
+      sortDefaultDir = 'asc',
+      onSortChange,
+      tooltip,
+      children,
+      className,
+      ...props
+    },
+    ref,
+  ) {
+    const hint =
+      tooltip != null && tooltip !== false ? (
+        <Tooltip content={tooltip}>
+          <span className="pr-table__th-hint" role="img" aria-label="Más información" tabIndex={0}>
+            <Info aria-hidden size={13} />
+          </span>
+        </Tooltip>
+      ) : null;
+    if (!sortable) {
+      return (
+        <TableHead {...props} ref={ref} className={className}>
+          {hint ? <span className="pr-table__th-content">{children}{hint}</span> : children}
+        </TableHead>
+      );
+    }
+    const SortIcon = sortDir === 'asc' ? ArrowUp : sortDir === 'desc' ? ArrowDown : ChevronsUpDown;
+    return (
+      <TableHead
+        {...props}
+        ref={ref}
+        className={classes('pr-table__th--sortable', className)}
+        aria-sort={sortDir === 'asc' ? 'ascending' : sortDir === 'desc' ? 'descending' : 'none'}
+      >
+        <span className="pr-table__th-content">
+          <button
+            type="button"
+            className="pr-table__sort"
+            data-sort={sortDir ?? undefined}
+            onClick={() => onSortChange?.(nextTableSort(sortDir, sortDefaultDir))}
+          >
+            <span>{children}</span>
+            <SortIcon aria-hidden size={13} className="pr-table__sort-icon" />
+          </button>
+          {hint}
+        </span>
+      </TableHead>
+    );
+  },
+);
 
 export interface TableCellProps
   extends Omit<TdHTMLAttributes<HTMLTableCellElement>, 'align'>,

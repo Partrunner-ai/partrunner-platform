@@ -14,6 +14,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableSortHead,
   type TableColumn,
 } from './Table';
 
@@ -674,5 +675,80 @@ describe('TableRow tone', () => {
     );
     expect(screen.getByTestId('total').className).toBe('pr-table__row pr-table__row--subtle');
     expect(screen.getByTestId('plain').className).toBe('pr-table__row');
+  });
+});
+
+describe('Table sorting', () => {
+  const cols: TableColumn<Row>[] = [
+    { key: 'name', header: 'Nombre', sortable: true },
+    { key: 'total', header: 'Total', numeric: true, sortable: true, sortDefaultDir: 'desc', headerTooltip: 'Suma con IVA' },
+    { key: 'id', header: 'Folio' },
+  ];
+  const rows: Row[] = [{ id: 'a', name: 'Ana', total: 2 }];
+
+  it('sets aria-sort from the controlled sort and only on sortable headers', () => {
+    render(<Table columns={cols} rows={rows} sort={{ key: 'name', dir: 'desc' }} />);
+    expect(screen.getByRole('columnheader', { name: /Nombre/ }).getAttribute('aria-sort')).toBe('descending');
+    expect(screen.getByRole('columnheader', { name: /Total/ }).getAttribute('aria-sort')).toBe('none');
+    expect(screen.getByRole('columnheader', { name: 'Folio' }).hasAttribute('aria-sort')).toBe(false);
+  });
+
+  it('cycles default direction, opposite, then none', async () => {
+    const user = userEvent.setup();
+    const onSortChange = vi.fn();
+    const { rerender } = render(<Table columns={cols} rows={rows} sort={null} onSortChange={onSortChange} />);
+    await user.click(screen.getByRole('button', { name: 'Nombre' }));
+    expect(onSortChange).toHaveBeenLastCalledWith({ key: 'name', dir: 'asc' });
+    rerender(<Table columns={cols} rows={rows} sort={{ key: 'name', dir: 'asc' }} onSortChange={onSortChange} />);
+    await user.click(screen.getByRole('button', { name: 'Nombre' }));
+    expect(onSortChange).toHaveBeenLastCalledWith({ key: 'name', dir: 'desc' });
+    rerender(<Table columns={cols} rows={rows} sort={{ key: 'name', dir: 'desc' }} onSortChange={onSortChange} />);
+    await user.click(screen.getByRole('button', { name: 'Nombre' }));
+    expect(onSortChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('starts a column with sortDefaultDir', async () => {
+    const user = userEvent.setup();
+    const onSortChange = vi.fn();
+    render(<Table columns={cols} rows={rows} onSortChange={onSortChange} />);
+    await user.click(screen.getByRole('button', { name: 'Total' }));
+    expect(onSortChange).toHaveBeenCalledWith({ key: 'total', dir: 'desc' });
+  });
+
+  it('shows the header tooltip hint', () => {
+    render(<Table columns={cols} rows={rows} />);
+    expect(screen.getByRole('img', { name: 'Más información' })).toBeDefined();
+  });
+
+  it('keeps a non-sortable header free of a button', () => {
+    render(<Table columns={cols} rows={rows} />);
+    expect(screen.queryByRole('button', { name: 'Folio' })).toBeNull();
+  });
+
+  it('shows Reintentar in the error state only with onRetry', async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    const { rerender } = render(<Table columns={cols} rows={rows} error={<p>Falló</p>} />);
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+    rerender(<Table columns={cols} rows={rows} error={<p>Falló</p>} onRetry={onRetry} />);
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it('exports a sort-aware head for custom bodies', async () => {
+    const user = userEvent.setup();
+    const onSortChange = vi.fn();
+    render(
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableSortHead sortable sortDir="asc" onSortChange={onSortChange}>Zona</TableSortHead>
+          </TableRow>
+        </TableHeader>
+      </Table>,
+    );
+    expect(screen.getByRole('columnheader').getAttribute('aria-sort')).toBe('ascending');
+    await user.click(screen.getByRole('button', { name: 'Zona' }));
+    expect(onSortChange).toHaveBeenCalledWith('desc');
   });
 });

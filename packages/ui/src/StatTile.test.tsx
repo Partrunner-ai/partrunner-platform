@@ -189,3 +189,28 @@ describe('StatTile truncateLabel', () => {
     expect(plain.container.querySelector('.pr-stat-tile')?.className).not.toContain('truncate');
   });
 });
+
+describe('StatTile inverse and trend', () => {
+  it('renders the inverse tone class', () => {
+    const { container } = render(<StatTile label="x" value={1} tone="inverse" />);
+    expect(container.firstElementChild!.className).toContain('pr-stat-tile--inverse');
+  });
+
+  it('draws the sparkline inline under the value by default', () => {
+    const { container } = render(<StatTile label="x" value={1} trendData={[1, 2, 3]} />);
+    expect(container.querySelector('.pr-stat-tile__spark polyline')).not.toBeNull();
+    expect(container.querySelector('.pr-stat-tile__spark--bg')).toBeNull();
+    expect(container.firstElementChild!.className).not.toContain('pr-stat-tile--spark-bg');
+  });
+
+  it('draws the sparkline behind the content with trendAsBackground', () => {
+    const { container } = render(<StatTile label="x" value={1} trendData={[1, 2, 3]} trendAsBackground />);
+    expect(container.querySelector('.pr-stat-tile__spark--bg polyline')).not.toBeNull();
+    expect(container.firstElementChild!.className).toContain('pr-stat-tile--spark-bg');
+  });
+
+  it('draws nothing without two points', () => {
+    const { container } = render(<StatTile label="x" value={1} trendData={[1]} />);
+    expect(container.querySelector('.pr-sparkline')).toBeNull();
+  });
+});

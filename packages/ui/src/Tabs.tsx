@@ -13,6 +13,7 @@ import {
   type MouseEvent,
   type MutableRefObject,
 } from 'react';
+import { alignItemInList, useBrowserLayoutEffect } from './alignInList';
 
 export type TabsOrientation = 'horizontal' | 'vertical';
 export type TabsActivationMode = 'automatic' | 'manual';
@@ -197,6 +198,14 @@ export const TabsTrigger = forwardRef<HTMLButtonElement, TabsTriggerProps>(funct
     },
     [forwardedRef],
   );
+
+  // Keep the active tab visible when the track scrolls on a narrow screen.
+  useBrowserLayoutEffect(() => {
+    if (!active || context.orientation !== 'horizontal') return;
+    const tab = localRef.current;
+    const list = tab?.closest<HTMLElement>('[role="tablist"]');
+    if (tab && list) alignItemInList(list, tab);
+  }, [active, context.orientation]);
 
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     onClick?.(event);

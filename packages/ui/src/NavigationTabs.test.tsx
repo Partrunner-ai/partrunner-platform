@@ -159,3 +159,36 @@ describe('NavigationTabs', () => {
     expect(ref.current?.getAttribute('aria-labelledby')).toBe('workspace-heading');
   });
 });
+
+describe('NavigationTabs matches and badgeTone', () => {
+  const items = [
+    { href: '/ops', label: 'Operación', matches: ['/rutas', '/viajes'] },
+    { href: '/finanzas', label: 'Finanzas', badge: 3, badgeTone: 'alert' as const },
+  ];
+
+  it('marks a tab current for an extra path prefix', () => {
+    expect(resolveActiveNavigationHref('/rutas/42', items)).toBe('/ops');
+    expect(resolveActiveNavigationHref('/viajes', items)).toBe('/ops');
+    expect(resolveActiveNavigationHref('/rutasx', items)).toBeNull();
+  });
+
+  it('lets a more specific href beat a broader match', () => {
+    const both = [
+      { href: '/ops', label: 'A', matches: ['/rutas'] },
+      { href: '/rutas/especial', label: 'B' },
+    ];
+    expect(resolveActiveNavigationHref('/rutas/especial/1', both)).toBe('/rutas/especial');
+    expect(resolveActiveNavigationHref('/rutas/otra', both)).toBe('/ops');
+  });
+
+  it('ignores matches on an external item', () => {
+    const ext = [{ href: 'https://x.test', label: 'X', external: true as const, matches: ['/a'] }];
+    expect(resolveActiveNavigationHref('/a', ext)).toBeNull();
+  });
+
+  it('marks the alert badge tone', () => {
+    render(<NavigationTabs currentPath="/rutas" items={items} />);
+    expect(screen.getByText('3').getAttribute('data-tone')).toBe('alert');
+    expect(screen.getByRole('link', { name: 'Operación' }).getAttribute('aria-current')).toBe('page');
+  });
+});
