@@ -15,7 +15,6 @@ export const PENDIENTE_TITLE_MAX = 140;
 /** Desde aquí el contador avisa que se acaba el espacio. */
 const TITLE_NEAR_LIMIT = 120;
 /** Cuántas personas lista el buscador a la vez. */
-const PEOPLE_LIMIT = 6;
 const URGENCIES: readonly StaffPendingUrgency[] = ['alta', 'normal', 'baja'];
 
 export interface PendienteDraft {
@@ -88,20 +87,16 @@ export function cutPendienteTitle(value: string): string {
   return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
 }
 
-/** Sin acentos ni mayúsculas, y cada palabra de la búsqueda debe aparecer. */
-export function matchPendingPeople(
-  people: readonly StaffPendingPerson[],
-  query: string,
-  limit = PEOPLE_LIMIT,
-): StaffPendingPerson[] {
+/**
+ * Sin acentos ni mayúsculas, y cada palabra de la búsqueda debe aparecer.
+ * Devuelve todas las coincidencias: la lista del formulario tiene su propio scroll.
+ */
+export function matchPendingPeople(people: readonly StaffPendingPerson[], query: string): StaffPendingPerson[] {
   const tokens = foldText(query).split(/\s+/).filter(Boolean);
-  const out: StaffPendingPerson[] = [];
-  for (const person of people) {
+  return people.filter((person) => {
     const haystack = foldText(`${person.name} ${person.detail ?? ''}`);
-    if (tokens.every((token) => haystack.includes(token))) out.push(person);
-    if (out.length >= limit) break;
-  }
-  return out;
+    return tokens.every((token) => haystack.includes(token));
+  });
 }
 
 function initials(name: string): string {

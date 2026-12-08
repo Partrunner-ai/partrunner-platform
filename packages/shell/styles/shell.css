@@ -1386,8 +1386,8 @@ a.pr-sidebar__brand:focus-visible {
   border: 0;
 }
 .pr-pendientes__form-body {
-  /* The popover clips (`overflow: hidden`), so the people list sits in the
-     flow and the body scrolls; the submit row below always stays in view. */
+  /* The popover clips (`overflow: hidden`), so the body scrolls; the submit row
+     below always stays in view. The people list has its own scroll. */
   max-height: min(440px, calc(100vh - 210px));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1442,8 +1442,15 @@ a.pr-sidebar__brand:focus-visible {
   font: inherit;
   font-size: 14px;
 }
-.pr-pendientes__input:focus {
+/* The wrapper `.pr-pendientes__search` draws the one focus ring. A host base rule such as
+   `:where(input):focus-visible { box-shadow; border-radius }` must not add a second ring on
+   the inner input: this rule is unlayered (beats any `@layer`) and has specificity (0,2,0),
+   above an unlayered `input:focus` (0,1,1). */
+.pr-pendientes__input:focus,
+.pr-pendientes__input:focus-visible {
   outline: none;
+  box-shadow: none;
+  border-radius: 0;
 }
 .pr-pendientes__input::placeholder,
 .pr-pendientes__textarea::placeholder {
@@ -1453,6 +1460,11 @@ a.pr-sidebar__brand:focus-visible {
 .pr-pendientes__people {
   margin: 0;
   padding: 4px;
+  /* About 4.5 rows (4px padding + 4.5 x 44px + borders): the half row shows that more people
+     follow. The list scrolls by itself and does not push the next field out of the form. */
+  max-height: 208px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
   border: 1px solid var(--pr-border);
   border-radius: var(--pr-radius-sm, 10px);
