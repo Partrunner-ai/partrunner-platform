@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { AlertCircle, Search, X } from 'lucide-react';
 import { foldText } from './GoToPalette';
@@ -14,8 +15,6 @@ import type { StaffPendingPerson, StaffPendingUrgency } from './StaffShellContex
 export const PENDIENTE_TITLE_MAX = 140;
 /** Desde aquí el contador avisa que se acaba el espacio. */
 const TITLE_NEAR_LIMIT = 120;
-/** Cuántas personas lista el buscador a la vez. */
-const PEOPLE_LIMIT = 6;
 const URGENCIES: readonly StaffPendingUrgency[] = ['alta', 'normal', 'baja'];
 
 export interface PendienteDraft {
@@ -88,20 +87,16 @@ export function cutPendienteTitle(value: string): string {
   return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
 }
 
-/** Sin acentos ni mayúsculas, y cada palabra de la búsqueda debe aparecer. */
-export function matchPendingPeople(
-  people: readonly StaffPendingPerson[],
-  query: string,
-  limit = PEOPLE_LIMIT,
-): StaffPendingPerson[] {
+/**
+ * Sin acentos ni mayúsculas, y cada palabra de la búsqueda debe aparecer.
+ * Devuelve todas las coincidencias: la lista del formulario tiene su propio scroll.
+ */
+export function matchPendingPeople(people: readonly StaffPendingPerson[], query: string): StaffPendingPerson[] {
   const tokens = foldText(query).split(/\s+/).filter(Boolean);
-  const out: StaffPendingPerson[] = [];
-  for (const person of people) {
+  return people.filter((person) => {
     const haystack = foldText(`${person.name} ${person.detail ?? ''}`);
-    if (tokens.every((token) => haystack.includes(token))) out.push(person);
-    if (out.length >= limit) break;
-  }
-  return out;
+    return tokens.every((token) => haystack.includes(token));
+  });
 }
 
 function initials(name: string): string {
@@ -196,6 +191,18 @@ export function PendienteCreateForm({
   useEffect(() => {
     if (focusSubmitKey > 0) submitRef.current?.focus();
   }, [focusSubmitKey]);
+
+  // The list scrolls under a resting cursor on ArrowDown and the browser may then send a
+  // synthetic move. Only a move to new screen coordinates changes the active row; this does
+  // not depend on `movementX/Y`, which is not reliable in every browser.
+  const lastPointer = useRef<{ x: number; y: number } | null>(null);
+  const onOptionPointerMove = (event: ReactPointerEvent<HTMLElement>, index: number) => {
+    const last = lastPointer.current;
+    lastPointer.current = { x: event.clientX, y: event.clientY };
+    // First event: no earlier position to compare, so it cannot prove a real move.
+    if (!last || (last.x === event.clientX && last.y === event.clientY)) return;
+    setActive(index);
+  };
 
   const choose = (person: StaffPendingPerson) => {
     pendingFocus.current = 'task';
@@ -365,7 +372,7 @@ export function PendienteCreateForm({
                         data-active={index === safeActive ? 'true' : undefined}
                         // Keep focus in the input so the list does not close before the click.
                         onMouseDown={(event) => event.preventDefault()}
-                        onMouseMove={() => setActive(index)}
+                        onPointerMove={(event) => onOptionPointerMove(event, index)}
                         onClick={() => choose(person)}
                       >
                         <span className="pr-pendientes__avatar" aria-hidden>

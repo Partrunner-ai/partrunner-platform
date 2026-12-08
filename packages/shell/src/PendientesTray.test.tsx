@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { GlobalHeader } from './GlobalHeader';
-import { cleanPendingPeople, cutPendienteTitle } from './PendienteCreateForm';
+import { cleanPendingPeople, cutPendienteTitle, matchPendingPeople } from './PendienteCreateForm';
 import {
   StaffShellProvider,
   type StaffPendientesState,
@@ -433,13 +433,78 @@ describe('PendientesTray «Nuevo pendiente»', () => {
     expect(screen.getByText('No encontramos a esa persona.')).toBeTruthy();
   });
 
-  it('shows at most 6 people', async () => {
-    const many = Array.from({ length: 10 }, (_, index) => ({ id: `m${index}`, name: `Persona ${index}` }));
+  it('lists every match, not only the first 6', async () => {
+    const many = Array.from({ length: 60 }, (_, index) => ({ id: `m${index}`, name: `Persona ${index}` }));
     const { user } = setup({ loadPendingPeople: vi.fn().mockResolvedValue(many) });
     await user.click(trigger());
     await user.click(createButton());
     await screen.findAllByRole('option');
-    expect(screen.getAllByRole('option')).toHaveLength(6);
+    expect(screen.getAllByRole('option')).toHaveLength(60);
+    expect(matchPendingPeople(many, '')).toHaveLength(60);
+    expect(matchPendingPeople(many, 'persona 5')).toHaveLength(15);
+  });
+
+  it('moves the active row with the arrows, wraps, scrolls it into view and Enter picks it', async () => {
+    const many = Array.from({ length: 12 }, (_, index) => ({ id: `m${index}`, name: `Persona ${index}` }));
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
+    try {
+      const { user } = setup({ loadPendingPeople: vi.fn().mockResolvedValue(many) });
+      await user.click(trigger());
+      await user.click(createButton());
+      await screen.findAllByRole('option');
+      const options = () => screen.getAllByRole('option');
+      await user.keyboard('{ArrowUp}');
+      expect(options()[11]!.getAttribute('aria-selected')).toBe('true');
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest' });
+      expect(scrollIntoView.mock.contexts.at(-1)).toBe(options()[11]);
+      await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+      expect(search().getAttribute('aria-activedescendant')).toBe(options()[2]!.id);
+      await user.keyboard('{Enter}');
+      expect(screen.queryByRole('listbox')).toBeNull();
+      expect(screen.getByText('Persona 2')).toBeTruthy();
+    } finally {
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it('keeps the active row valid when a longer query shrinks the list, and says so with no match', async () => {
+    const many = Array.from({ length: 60 }, (_, index) => ({ id: `m${index}`, name: `Persona ${index}` }));
+    const { user } = setup({ loadPendingPeople: vi.fn().mockResolvedValue(many) });
+    await user.click(trigger());
+    await user.click(createButton());
+    await screen.findAllByRole('option');
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
+    await user.type(search(), 'persona 59');
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    expect(screen.getByRole('option').getAttribute('aria-selected')).toBe('true');
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('Persona 59')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: "Quitar a Persona 59" }));
+    await user.type(search(), 'zzz');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.getByText('No encontramos a esa persona.')).toBeTruthy();
+  });
+
+  it('a move to new coordinates makes a row active; a repeated position does not; click picks', async () => {
+    const { user } = setup();
+    await openForm(user);
+    const rows = () => screen.getAllByRole('option');
+    // jsdom has no PointerEvent: a MouseEvent of type `pointermove` carries the coordinates.
+    const movePointer = (node: HTMLElement, x: number, y: number) =>
+      fireEvent(node, new MouseEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
+    movePointer(rows()[2]!, 10, 10);
+    expect(rows()[0]!.getAttribute('aria-selected')).toBe('true');
+    movePointer(rows()[2]!, 12, 10);
+    expect(rows()[2]!.getAttribute('aria-selected')).toBe('true');
+    await user.keyboard('{ArrowUp}');
+    expect(rows()[1]!.getAttribute('aria-selected')).toBe('true');
+    // Same coordinates again (list scrolled under a resting cursor): the row stays.
+    movePointer(rows()[2]!, 12, 10);
+    expect(rows()[1]!.getAttribute('aria-selected')).toBe('true');
+    await user.click(rows()[2]!);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.getByText('Carla Núñez')).toBeTruthy();
   });
 
   it('chooses a person with the keyboard and can clear the choice', async () => {
