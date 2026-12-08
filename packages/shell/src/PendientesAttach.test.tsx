@@ -302,6 +302,30 @@ describe('review fixes: busy submit and Escape levels', () => {
     await waitFor(() => expect(value.createPendiente).toHaveBeenCalledTimes(1));
   });
 
+  it('the wait note goes away when the upload ends and does not come back with the next file', async () => {
+    const finishers: Array<(value: unknown) => void> = [];
+    const uploadPendienteFile = vi.fn(
+      () =>
+        new Promise((done) => {
+          finishers.push(done);
+        }),
+    );
+    const { user } = setup({ uploadPendienteFile } as Partial<StaffShellContextValue>, { ...base, canAttach: true });
+    await openForm(user);
+    const input = () => document.querySelector<HTMLInputElement>('.pr-attach input[type="file"]')!;
+    await user.upload(input(), pdf());
+    await waitFor(() => expect(finishers).toHaveLength(1));
+    await user.click(screen.getByRole('textbox', { name: 'Qué hay que hacer' }));
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('Espera a que termine de subir el archivo.')).toBeTruthy();
+    finishers[0]!({ ok: true, file: { id: FILE_ID, name: 'factura.pdf', mime: 'application/pdf', size: 10 } });
+    await waitFor(() => expect(screen.queryByText('Espera a que termine de subir el archivo.')).toBeNull());
+    // A second file starts uploading; nobody pressed Enter, so no note.
+    await user.upload(input(), new File([new Uint8Array([37, 80, 68, 70])], 'otra.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(finishers).toHaveLength(2));
+    expect(screen.queryByText('Espera a que termine de subir el archivo.')).toBeNull();
+  });
+
   async function openDetail(overrides: Partial<StaffShellContextValue> = {}) {
     const ctx = setup(overrides, { ...base, canAttach: true });
     await ctx.user.click(trigger());

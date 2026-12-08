@@ -116,6 +116,29 @@ describe('PendienteAttachments races', () => {
     expect(upload).not.toHaveBeenCalled();
   });
 
+  it('a row removed after the field mounts again stops the earlier run', async () => {
+    const wait = deferred<PreparePendienteFileResult>();
+    const upload = vi.fn();
+    const { rerender } = render(<Harness prepare={() => wait.promise} upload={upload} />);
+    act(() => {
+      screen.getByRole('form', { name: 'Prueba' }).dispatchEvent(pasteEvent(['Files'], [photo()]));
+    });
+    // The tray closes and opens again: same list, a new field.
+    rerender(<Harness prepare={() => wait.promise} upload={upload} show={false} />);
+    rerender(<Harness prepare={() => wait.promise} upload={upload} />);
+    expect(latest).toHaveLength(1);
+    act(() => {
+      screen.getByRole('button', { name: 'Quitar foto.jpg' }).click();
+    });
+    await act(async () => {
+      wait.resolve(readyPhoto());
+      await wait.promise;
+    });
+    expect(createUrl).not.toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
+    expect(latest).toHaveLength(0);
+  });
+
   it('two adds in the same tick never pass the limit', () => {
     const never = new Promise<PreparePendienteFileResult>(() => {});
     render(<Harness prepare={() => never} upload={vi.fn()} max={3} />);

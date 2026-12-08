@@ -43,20 +43,20 @@ export function pendienteAttachmentIds(list: readonly PendienteAttachment[]): st
   return list.flatMap((item) => (item.status === 'ready' && item.id ? [item.id] : []));
 }
 
-/** Hay algo preparándose o subiendo: el botón de enviar espera. */
 /** Shown when someone tries to send while a file still uploads. */
 export const PENDIENTE_UPLOAD_WAIT = 'Espera a que termine de subir el archivo.';
 
+/** Hay algo preparándose o subiendo: el botón de enviar espera. */
 export function pendienteAttachmentsBusy(list: readonly PendienteAttachment[]): boolean {
   return list.some((item) => item.status === 'preparing' || item.status === 'uploading');
 }
 
-/** Suelta las miniaturas locales. Llamar al vaciar o descartar un borrador. */
 // Files whose prepare or upload is still running. A release marks them, so a
 // form that is reset or closed meanwhile gets no preview URL and no upload.
 const runningKeys = new Set<string>();
 const releasedKeys = new Set<string>();
 
+/** Suelta las miniaturas locales. Llamar al vaciar o descartar un borrador. */
 export function releasePendienteAttachments(list: readonly PendienteAttachment[]): void {
   for (const item of list) {
     if (runningKeys.has(item.key)) releasedKeys.add(item.key);
@@ -274,7 +274,8 @@ export function PendienteAttachments({
   const remove = (index: number) => {
     const item = value[index];
     if (!item) return;
-    if (item.previewUrl) releasePendienteAttachments([item]);
+    // Always: a run that is still preparing may belong to an earlier mount.
+    releasePendienteAttachments([item]);
     liveKeys.current.delete(item.key);
     setNotice(null);
     // Focus the next remove button, or the add button when the list empties.

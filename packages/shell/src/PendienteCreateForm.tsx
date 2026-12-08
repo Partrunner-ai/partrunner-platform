@@ -314,6 +314,10 @@ export function PendienteCreateForm({
   const length = draft.title.length;
   const near = length >= PENDIENTE_TITLE_MAX ? 'full' : length >= TITLE_NEAR_LIMIT ? 'near' : undefined;
   const filesBusy = attach ? pendienteAttachmentsBusy(draft.files) : false;
+  // The note is for the submit that was refused; a later upload does not bring it back.
+  useEffect(() => {
+    if (!filesBusy) setWaitNote(false);
+  }, [filesBusy]);
   const valid = draft.person !== null && draft.title.trim() !== '' && !filesBusy;
   const detailLength = draft.detail.length;
   const detailNear =
