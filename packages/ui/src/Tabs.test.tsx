@@ -186,3 +186,27 @@ describe('Tabs', () => {
     expect(screen.getByRole('tabpanel').textContent).toBe('Por ejecutivo');
   });
 });
+
+describe('Tabs scroll the active tab into view', () => {
+  it('scrolls the track when the active tab is outside it', async () => {
+    const user = userEvent.setup();
+    const scrollTo = vi.fn();
+    const rect = (left: number, right: number) => () =>
+      ({ left, right, top: 0, bottom: 0, width: right - left, height: 0, x: left, y: 0, toJSON() {} }) as DOMRect;
+    render(
+      <Tabs defaultValue="a">
+        <TabsList aria-label="Estrecho">
+          <TabsTrigger value="a">Uno</TabsTrigger>
+          <TabsTrigger value="b">Dos</TabsTrigger>
+        </TabsList>
+      </Tabs>,
+    );
+    const list = screen.getByRole('tablist');
+    Object.defineProperty(list, 'clientWidth', { value: 100, configurable: true });
+    list.scrollTo = scrollTo as unknown as typeof list.scrollTo;
+    list.getBoundingClientRect = rect(0, 100);
+    screen.getByRole('tab', { name: 'Dos' }).getBoundingClientRect = rect(150, 230);
+    await user.click(screen.getByRole('tab', { name: 'Dos' }));
+    expect(scrollTo).toHaveBeenCalledWith({ left: 135, behavior: 'auto' });
+  });
+});

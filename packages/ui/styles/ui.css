@@ -2030,6 +2030,11 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+.pr-navigation-tabs__badge[data-tone='alert'] {
+  border-color: color-mix(in srgb, var(--pr-danger) 45%, transparent);
+  background: color-mix(in srgb, var(--pr-danger) 15%, transparent);
+  color: color-mix(in srgb, var(--pr-danger) 80%, var(--pr-fg));
+}
 .pr-navigation-tabs__badge[data-loading] {
   width: 28px;
   color: transparent;
@@ -2664,6 +2669,55 @@
   color: var(--pr-fg-muted);
   background: color-mix(in srgb, var(--pr-border) 50%, transparent);
   white-space: nowrap;
+}
+.pr-table__th-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pr-table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.pr-table__sort:hover,
+.pr-table__sort[data-sort] {
+  color: var(--pr-fg);
+}
+.pr-table__sort:focus-visible {
+  outline: none;
+  box-shadow: var(--pr-focus-ring);
+}
+.pr-table__sort-icon {
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+.pr-table__sort[data-sort] .pr-table__sort-icon {
+  opacity: 1;
+}
+.pr-table__th-hint {
+  display: inline-flex;
+  border-radius: 999px;
+  color: var(--pr-fg-muted);
+  cursor: help;
+}
+.pr-table__th-hint:focus-visible {
+  outline: none;
+  box-shadow: var(--pr-focus-ring);
+}
+.pr-table__retry {
+  display: flex;
+  justify-content: center;
+  padding: 0 16px 16px;
 }
 .pr-table__td {
   padding: 14px 16px;
@@ -3749,6 +3803,52 @@ button.pr-stepper__dot:focus-visible {
   letter-spacing: var(--pr-tracking-display, -0.022em);
   line-height: 1;
   color: var(--pr-fg);
+}
+
+.pr-stat-tile--inverse {
+  border-color: transparent;
+  background: var(--pr-accent-ink, #1a1a1a);
+}
+.pr-stat-tile--inverse .pr-stat-tile__label {
+  color: rgb(255 255 255 / 0.5);
+}
+.pr-stat-tile--inverse .pr-stat-tile__value {
+  color: var(--pr-accent, #fdd238);
+}
+.pr-stat-tile--inverse .pr-stat-tile__hint {
+  color: rgb(255 255 255 / 0.65);
+}
+.pr-stat-tile--inverse .pr-stat-tile__icon {
+  background: rgb(255 255 255 / 0.1);
+  color: var(--pr-accent, #fdd238);
+}
+.pr-stat-tile__spark {
+  display: block;
+  margin-top: 10px;
+  color: var(--pr-fg-muted);
+  line-height: 0;
+}
+.pr-stat-tile--inverse .pr-stat-tile__spark {
+  color: var(--pr-accent, #fdd238);
+}
+.pr-stat-tile__spark .pr-sparkline {
+  display: block;
+  max-width: 100%;
+}
+.pr-stat-tile__spark--bg {
+  position: absolute;
+  inset: auto 0 0 0;
+  margin: 0;
+  opacity: 0.18;
+  pointer-events: none;
+}
+.pr-stat-tile__spark--bg .pr-sparkline {
+  width: 100%;
+  height: 64px;
+}
+.pr-stat-tile--spark-bg .pr-stat-tile__body,
+.pr-stat-tile--spark-bg .pr-stat-tile__meta {
+  position: relative;
 }
 
 .pr-stat-tile__hint {

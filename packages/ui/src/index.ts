@@ -215,6 +215,7 @@ export {
   NavigationTabs,
   resolveActiveNavigationHref,
   type NavigationTabItem,
+  type NavigationTabBadgeTone,
   type NavigationTabsLinkComponent,
   type NavigationTabsLinkProps,
   type NavigationTabsProps,
@@ -230,6 +231,8 @@ export {
   TableHead,
   TableHeader,
   TableRow,
+  TableSortHead,
+  nextTableSort,
   type DataTableProps,
   type TableAlign,
   type TableBodyProps,
@@ -245,7 +248,11 @@ export {
   type TableProps,
   type TableRootProps,
   type TableRowProps,
+  type TableSort,
+  type TableSortDir,
+  type TableSortHeadProps,
 } from './Table';
+export { Sparkline, type SparklineProps } from './Sparkline';
 export {
   DropdownMenu,
   DropdownMenuCheckboxItem,

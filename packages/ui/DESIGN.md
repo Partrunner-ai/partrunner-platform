@@ -286,8 +286,8 @@ Do not choose between two components for one job. If a job is not in the table, 
 | Page title block | `PageHeader` | a local header component, a hero card |
 | Titled section inside a page | `SectionHeading` | `PageHeader` twice |
 | Gap between your own blocks | `Stack` (`gap`: `xs` 4, `sm` 8, `md` 12, `lg` 16 or `xl` 24 px) | margin utilities, a flex `div` with a class |
-| KPI figures in a row | `StatTile` in `StatTileGrid` (`trendValue`; `trendUnit=" pp"` for percentage points, default `%`; `tone` for the tinted wash; `variant="display"` for the large Bebas figure) | `Card` with a big number |
-| Move between **routes** | `NavigationTabs` (`currentPath`, `items`, the router's `LinkComponent`) | `Tabs`, buttons with `role="tab"` |
+| KPI figures in a row | `StatTile` in `StatTileGrid` (`trendValue`; `trendUnit=" pp"` for percentage points, default `%`; `tone` for the tinted wash; `variant="display"` for the large Bebas figure; `tone="inverse"` for the one ink tile with a yellow figure; `trendData` for a sparkline, `trendAsBackground` to put it behind the content) | `Card` with a big number |
+| Move between **routes** | `NavigationTabs` (`currentPath`, `items`, the router's `LinkComponent`; item `matches` for extra route prefixes, `badgeTone="alert"` for a count to act on) | `Tabs`, buttons with `role="tab"` |
 | **Parts of one record** or one section, each with its own content | `Tabs` | `SegmentedControl` |
 | **Which list or view** the page shows (Todas / Mías, Por revisar / Planes, lista / tablero) | `SegmentedControl` (`size="compact"` in a dense desktop toolbar) | two `Button`s with `aria-pressed` |
 | A **main view switch** with the brand look, where each view has its own panel (Flotas / Clientes / Unidades) | `Tabs` with `TabsList variant="brand"` (`size="compact"` in a toolbar) | a `SegmentedControl` with `brand` on every option, an app class on `TabsList` |
@@ -296,7 +296,7 @@ Do not choose between two components for one job. If a job is not in the table, 
 | Date window of a list | `DateRangeFilter` | two date inputs |
 | Date field in a form | `DatePicker` | `DateRangeFilter` |
 | Row of controls above a list | `Toolbar` + `SearchField`, `ToolbarGroup`, `ToolbarSpacer` | a flex `div` |
-| Table on a page | `TableFrame` around `Table` (+ `Pagination` in `footer`) | `<table>` with class constants |
+| Table on a page | `TableFrame` around `Table` (+ `Pagination` in `footer`; column `sortable` with `sort` and `onSortChange`, the app sorts the rows; `headerTooltip`; `onRetry` on `error`; `TableSortHead` in a custom body) | `<table>` with class constants |
 | List beside the open record (inbox, cases) | `SplitView` | a hand-made two-column grid |
 | Rows of the list in a `SplitView` or a side panel | `ItemList` + `ItemRow` | `<button>` rows with local CSS |
 | Facts of one record: label and value | `DetailList` + `DetailItem` | `<dl>`, a two-column `div` grid, a two-column table |

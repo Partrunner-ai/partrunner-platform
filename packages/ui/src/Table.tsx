@@ -4,8 +4,15 @@ import {
   type ReactNode,
   type RefAttributes,
 } from 'react';
+import { Button } from './Button';
 import { EmptyState, Spinner } from './Feedback';
-import { TableRoot, densityClass, type TableRootProps } from './TablePrimitives';
+import {
+  TableRoot,
+  TableSortHead,
+  densityClass,
+  type TableRootProps,
+  type TableSortDir,
+} from './TablePrimitives';
 
 export {
   TableBody,
@@ -16,6 +23,10 @@ export {
   TableHead,
   TableHeader,
   TableRow,
+  TableSortHead,
+  nextTableSort,
+  type TableSortDir,
+  type TableSortHeadProps,
   type TableBodyProps,
   type TableCaptionProps,
   type TableCellAlignProps,
@@ -63,6 +74,21 @@ export interface TableColumn<T> {
    * before it is incomplete, so the way out is dropping columns, not shrinking type.
    */
   hideOnMobile?: boolean;
+  /**
+   * The header becomes a sort button. The table does not sort: the app sorts `rows` from
+   * `sort` and `onSortChange`.
+   */
+  sortable?: boolean;
+  /** Direction of the first click on this header. Default `asc`; a second click is the opposite, a third clears the sort. */
+  sortDefaultDir?: TableSortDir;
+  /** A small info hint next to the header label. */
+  headerTooltip?: ReactNode;
+}
+
+/** The sorted column and its direction. */
+export interface TableSort {
+  key: string;
+  dir: TableSortDir;
 }
 
 export interface TableProps<T> {
@@ -104,6 +130,12 @@ export interface TableProps<T> {
   empty?: ReactNode;
   /** Shown instead of the table, and takes precedence over `empty`. */
   error?: ReactNode;
+  /** With `error`: adds a "Reintentar" button under it that calls this. */
+  onRetry?: () => void;
+  /** The current sort (controlled). `null` or `undefined` means none. */
+  sort?: TableSort | null;
+  /** Called with the next sort when a `sortable` header is clicked; `null` clears it. */
+  onSortChange?: (next: TableSort | null) => void;
   /**
    * Pins the first column while the rest scrolls, below `sm` only. For a table
    * whose first column is the thing you are reading across from.
@@ -173,6 +205,9 @@ export function DataTable<T>({
   loading = false,
   empty = 'Sin datos',
   error,
+  onRetry,
+  sort,
+  onSortChange,
   stickyFirstColumn = false,
   maxHeight,
   label = 'Tabla de resultados',
@@ -202,7 +237,18 @@ export function DataTable<T>({
   }
 
   if (error) {
-    return <div className={shell}>{error}</div>;
+    return (
+      <div className={shell}>
+        {error}
+        {onRetry ? (
+          <div className="pr-table__retry">
+            <Button variant="outline" size="sm" onClick={onRetry}>
+              Reintentar
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    );
   }
 
   const sticky = stickyFirstColumn ? ' pr-table--sticky-first' : '';
@@ -243,20 +289,25 @@ export function DataTable<T>({
           <thead>
             <tr>
               {columns.map((col) => (
-                <th
+                <TableSortHead
                   key={col.key}
-                  scope="col"
                   className={[
-                    'pr-table__th',
-                    ALIGN[col.numeric ? 'end' : (col.align ?? 'start')],
                     col.hideOnMobile ? 'pr-table__cell--desktop' : null,
                     col.headerClassName,
                   ]
                     .filter(Boolean)
                     .join(' ')}
+                  align={col.numeric ? 'end' : (col.align ?? 'start')}
+                  sortable={col.sortable}
+                  sortDefaultDir={col.sortDefaultDir}
+                  sortDir={sort && sort.key === col.key ? sort.dir : null}
+                  onSortChange={(dir) =>
+                    onSortChange?.(dir ? { key: col.key, dir } : null)
+                  }
+                  tooltip={col.headerTooltip}
                 >
                   {col.header}
-                </th>
+                </TableSortHead>
               ))}
             </tr>
           </thead>

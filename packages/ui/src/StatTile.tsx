@@ -1,6 +1,7 @@
 import { forwardRef, isValidElement, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import { TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { withIconDefaults } from './iconElement';
+import { Sparkline } from './Sparkline';
 
 export type StatTone =
   | 'yellow'
@@ -9,7 +10,8 @@ export type StatTone =
   | 'purple'
   | 'green'
   | 'rose'
-  | 'neutral';
+  | 'neutral'
+  | 'inverse';
 
 /**
  * `default` is the 24–28px bold figure. `display` sets the figure in the
@@ -27,7 +29,10 @@ export interface StatTileProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onS
   hint?: ReactNode;
   /** Optional lucide icon in a tone-matched chip. */
   icon?: LucideIcon;
-  /** Tone palette for the card wash and the icon chip. */
+  /**
+   * Tone palette for the card wash and the icon chip. `inverse` is an ink tile: the figure
+   * in brand yellow and the label in white at 50%, for the one figure a page leads with.
+   */
   tone?: StatTone;
   /**
    * Keeps the label on one line and ends it with an ellipsis. When `label` is a
@@ -48,6 +53,13 @@ export interface StatTileProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onS
    * percentage points.
    */
   trendUnit?: string;
+  /** A short series (oldest first) drawn as a sparkline. Fewer than two points draws nothing. */
+  trendData?: number[];
+  /**
+   * With `trendData`: draw the line behind the content at low opacity instead of inline
+   * under the value. Default false.
+   */
+  trendAsBackground?: boolean;
   /**
    * Footer area for secondary metrics, right-aligned and truncated. It must
    * not hold interactive elements when `onSelect` is set, because the tile is
@@ -105,7 +117,7 @@ export interface StatTileMarkupProps extends Omit<StatTileProps, 'icon'> {
  * @internal Not exported from the package entries.
  */
 export function renderStatTile(
-  { label, value, hint, icon, tone = 'neutral', variant = 'default', truncateLabel = false, trendValue, trendUnit = '%', footer, onSelect, active = false, className, ...rest }: StatTileMarkupProps,
+  { label, value, hint, icon, tone = 'neutral', variant = 'default', truncateLabel = false, trendValue, trendUnit = '%', trendData, trendAsBackground = false, footer, onSelect, active = false, className, ...rest }: StatTileMarkupProps,
   ref?: Ref<HTMLDivElement>,
 ) {
   const showTrend = typeof trendValue === 'number' && Number.isFinite(trendValue);
@@ -113,12 +125,14 @@ export function renderStatTile(
   const TrendIcon = trendUp ? TrendingUp : TrendingDown;
   const iconNode = withIconDefaults(icon, { 'aria-hidden': true, strokeWidth: 2.25 });
 
+  const showSpark = Array.isArray(trendData) && trendData.filter(Number.isFinite).length >= 2;
   const interactive = typeof onSelect === 'function';
   const rootClassName = [
     'pr-stat-tile',
     `pr-stat-tile--${tone}`,
     variant === 'display' ? 'pr-stat-tile--display' : null,
     truncateLabel ? 'pr-stat-tile--truncate-label' : null,
+    showSpark && trendAsBackground ? 'pr-stat-tile--spark-bg' : null,
     interactive ? 'pr-stat-tile--button' : null,
     interactive && active ? 'pr-stat-tile--active' : null,
     className,
@@ -128,8 +142,15 @@ export function renderStatTile(
   const Block = interactive ? 'span' : 'div';
   const Text = interactive ? 'span' : 'p';
 
+  const spark = showSpark ? (
+    <Block className={trendAsBackground ? 'pr-stat-tile__spark pr-stat-tile__spark--bg' : 'pr-stat-tile__spark'}>
+      <Sparkline data={trendData!} width={trendAsBackground ? 240 : 96} height={trendAsBackground ? 64 : 24} />
+    </Block>
+  ) : null;
+
   const content = (
     <>
+      {trendAsBackground ? spark : null}
       <Block className="pr-stat-tile__body">
         <Block className="pr-stat-tile__main">
           <Text
@@ -140,6 +161,7 @@ export function renderStatTile(
           </Text>
           <Text className="pr-stat-tile__value">{value}</Text>
           {hint != null ? <Text className="pr-stat-tile__hint">{hint}</Text> : null}
+          {trendAsBackground ? null : spark}
         </Block>
         {isValidElement(iconNode) ? (
           <Block className="pr-stat-tile__icon">{iconNode}</Block>
