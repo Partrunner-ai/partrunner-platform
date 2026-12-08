@@ -296,7 +296,7 @@ export function pendienteUploadErrorMessage(status: number, code?: string): stri
     case 413:
       return 'El archivo pesa más de 4 MB.';
     case 429:
-      return 'Subiste muchos archivos seguidos. Espera un minuto e intenta de nuevo.';
+      return 'Ya subiste muchos archivos hoy. Intenta mañana.';
     case 403:
       return 'No tienes permiso para adjuntar archivos.';
     default:

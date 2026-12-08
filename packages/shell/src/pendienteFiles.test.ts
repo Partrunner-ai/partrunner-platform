@@ -180,7 +180,7 @@ describe('Spanish messages', () => {
     expect(pendienteUploadErrorMessage(411, 'length_required')).toMatch(/tamaño/);
     expect(pendienteUploadErrorMessage(413, 'file_too_large')).toBe('El archivo pesa más de 4 MB.');
     expect(pendienteUploadErrorMessage(415, 'file_type')).toMatch(/JPG, PNG, WebP o PDF/);
-    expect(pendienteUploadErrorMessage(429, 'too_many')).toMatch(/muchos archivos/);
+    expect(pendienteUploadErrorMessage(429, 'too_many')).toBe('Ya subiste muchos archivos hoy. Intenta mañana.');
     expect(pendienteUploadErrorMessage(403, 'forbidden')).toMatch(/permiso/);
     expect(pendienteUploadErrorMessage(404, 'not_available')).toMatch(/no está disponible/);
     expect(pendienteUploadErrorMessage(503, 'unavailable')).toBe('No pudimos subir el archivo. Intenta de nuevo.');

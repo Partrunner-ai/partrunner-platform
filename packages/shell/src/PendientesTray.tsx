@@ -23,9 +23,16 @@ import {
 } from './PendienteCreateForm';
 import { formatPendingCount, isSafePendienteHref, pendingTone } from './pendientes';
 import { PendienteDetailPanel, type PendienteCloseAction } from './PendienteDetailPanel';
-import { pendienteAttachmentIds, releasePendienteAttachments, type PendienteAttachment } from './PendienteAttachments';
+import {
+  PENDIENTE_UPLOAD_WAIT,
+  pendienteAttachmentIds,
+  pendienteAttachmentsBusy,
+  releasePendienteAttachments,
+  type PendienteAttachment,
+} from './PendienteAttachments';
 import type { PreparedPendienteFile } from './pendienteFiles';
 import { useDismiss } from './useDismiss';
+import { PendienteEscapeContext } from './pendienteEscape';
 
 export interface PendientesTrayLabels extends PendienteFormLabels {
   /** Botón del encabezado que abre el formulario. */
@@ -233,7 +240,9 @@ export function PendientesTray({
   const popoverId = useId();
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
-  useDismiss(wrapperRef, open, close, triggerRef);
+  // Escape goes back one level; see `escapeStep` below.
+  const escapeRef = useRef<() => boolean>(() => false);
+  useDismiss(wrapperRef, open, close, triggerRef, () => escapeRef.current());
 
   useEffect(() => {
     if (open) popoverRef.current?.focus();
@@ -338,6 +347,27 @@ export function PendientesTray({
     pendingFocus.current = 'row';
   };
 
+  // Escape with `canAttach`: viewer, then close form, then detail, then list.
+  // The «Nuevo pendiente» form with something typed goes back to the list and
+  // keeps the draft. Without `canAttach` this is 2.11: Escape closes the tray.
+  const detailEscape = useRef<(() => boolean) | null>(null);
+  escapeRef.current = () => {
+    if (showDetail) {
+      if (detailEscape.current?.()) return true;
+      detailBack();
+      return true;
+    }
+    if (showForm && attachInForm) {
+      const typed =
+        draft.person !== null || draft.title.trim() !== '' || draft.detail.trim() !== '' || draft.files.length > 0;
+      if (typed) {
+        backToList();
+        return true;
+      }
+    }
+    return false;
+  };
+
   const pendienteClosed = (action: PendienteCloseAction, detail: StaffPendienteDetail) => {
     setConfirmation(action === 'done' ? labels.closedDone(detail.title) : labels.closedCancel(detail.title));
     setView('list');
@@ -363,6 +393,10 @@ export function PendientesTray({
     const person = draft.person;
     const title = draft.title.trim();
     if (!onCreate || submittingRef.current || !person || title === '') return;
+    if (attachInForm && pendienteAttachmentsBusy(draft.files)) {
+      setFormError(PENDIENTE_UPLOAD_WAIT);
+      return;
+    }
     submittingRef.current = true;
     setSubmitting(true);
     setFormError(null);
@@ -584,6 +618,7 @@ export function PendientesTray({
           </button>
           <h2>{labels.detailTitle}</h2>
         </div>
+        <PendienteEscapeContext.Provider value={detailEscape}>
         <PendienteDetailPanel
           key={detailItem.id}
           id={detailItem.id}
@@ -594,6 +629,7 @@ export function PendientesTray({
           upload={onUploadFile}
           onClosed={pendienteClosed}
         />
+        </PendienteEscapeContext.Provider>
       </>
     ) : null;
 

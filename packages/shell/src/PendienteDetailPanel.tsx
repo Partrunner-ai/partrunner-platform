@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -23,6 +24,7 @@ import {
   type PendienteAttachment,
 } from './PendienteAttachments';
 import { buildPendienteClosePayload, isPendienteClosed } from './pendienteApi';
+import { PendienteEscapeContext } from './pendienteEscape';
 import {
   PENDIENTE_CLOSE_FILES_MAX,
   PENDIENTE_TEXT_MAX,
@@ -186,6 +188,28 @@ export function PendienteDetailPanel({
     setViewer(null);
     focusAfter.current = 'return';
   }, []);
+
+  // Escape from the tray: the picture closes first. An empty close form goes
+  // back to the detail; a close form with a note or a file stays, so the
+  // draft is not lost. Anything else is the tray's step (back to the list).
+  const escapeStep = useContext(PendienteEscapeContext);
+  useEffect(() => {
+    if (!escapeStep) return;
+    escapeStep.current = () => {
+      if (viewer) {
+        closeViewer();
+        return true;
+      }
+      if (mode) {
+        if (note.trim() === '' && files.length === 0) stopClose();
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      escapeStep.current = null;
+    };
+  });
 
   const onViewerKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {

@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
 /**
  * Close a popover on outside-click and Escape without a popover dependency.
@@ -8,7 +8,11 @@ export function useDismiss(
   open: boolean,
   onClose: () => void,
   returnFocusRef?: RefObject<HTMLElement | null>,
+  /** Runs first on Escape. Return true to keep the popover open (one level back). */
+  onEscape?: () => boolean,
 ): void {
+  const escapeRef = useRef(onEscape);
+  escapeRef.current = onEscape;
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: MouseEvent) => {
@@ -16,6 +20,7 @@ export function useDismiss(
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (escapeRef.current?.()) return;
         onClose();
         queueMicrotask(() => returnFocusRef?.current?.focus());
       }

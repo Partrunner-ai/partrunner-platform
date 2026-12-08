@@ -15,7 +15,12 @@ import type {
   StaffPendingPerson,
   StaffPendingUrgency,
 } from './StaffShellContext';
-import { PendienteAttachments, type PendienteAttachment } from './PendienteAttachments';
+import {
+  PENDIENTE_UPLOAD_WAIT,
+  PendienteAttachments,
+  pendienteAttachmentsBusy,
+  type PendienteAttachment,
+} from './PendienteAttachments';
 import { PENDIENTE_CREATE_FILES_MAX, PENDIENTE_TEXT_MAX, type PreparedPendienteFile } from './pendienteFiles';
 
 /** Lo más largo que puede ser el texto de un pendiente manual. */
@@ -186,6 +191,8 @@ export function PendienteCreateForm({
 
   const [listOpen, setListOpen] = useState(false);
   const [active, setActive] = useState(0);
+  // Enter or submit while a file uploads: say why nothing happens.
+  const [waitNote, setWaitNote] = useState(false);
 
   const matches = useMemo(
     () => (people.status === 'ready' ? matchPendingPeople(people.list, draft.query) : []),
@@ -270,10 +277,19 @@ export function PendienteCreateForm({
     }
   };
 
+  const trySubmit = () => {
+    if (attach && pendienteAttachmentsBusy(draft.files)) {
+      setWaitNote(true);
+      return;
+    }
+    setWaitNote(false);
+    onSubmit();
+  };
+
   const onTaskKey = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      onSubmit();
+      trySubmit();
     }
   };
 
@@ -297,7 +313,7 @@ export function PendienteCreateForm({
 
   const length = draft.title.length;
   const near = length >= PENDIENTE_TITLE_MAX ? 'full' : length >= TITLE_NEAR_LIMIT ? 'near' : undefined;
-  const filesBusy = attach ? draft.files.some((file) => file.status === 'preparing' || file.status === 'uploading') : false;
+  const filesBusy = attach ? pendienteAttachmentsBusy(draft.files) : false;
   const valid = draft.person !== null && draft.title.trim() !== '' && !filesBusy;
   const detailLength = draft.detail.length;
   const detailNear =
@@ -310,7 +326,7 @@ export function PendienteCreateForm({
       aria-busy={submitting || undefined}
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit();
+        trySubmit();
       }}
     >
       <fieldset className="pr-pendientes__fieldset" disabled={submitting}>
@@ -521,6 +537,12 @@ export function PendienteCreateForm({
               max={PENDIENTE_CREATE_FILES_MAX}
               disabled={submitting}
             />
+          ) : null}
+
+          {attach ? (
+            <div role="status">
+              {waitNote && filesBusy ? <p className="pr-pendientes__hint">{PENDIENTE_UPLOAD_WAIT}</p> : null}
+            </div>
           ) : null}
 
           {error ? (

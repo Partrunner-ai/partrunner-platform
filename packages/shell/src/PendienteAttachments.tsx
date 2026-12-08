@@ -44,13 +44,22 @@ export function pendienteAttachmentIds(list: readonly PendienteAttachment[]): st
 }
 
 /** Hay algo preparándose o subiendo: el botón de enviar espera. */
+/** Shown when someone tries to send while a file still uploads. */
+export const PENDIENTE_UPLOAD_WAIT = 'Espera a que termine de subir el archivo.';
+
 export function pendienteAttachmentsBusy(list: readonly PendienteAttachment[]): boolean {
   return list.some((item) => item.status === 'preparing' || item.status === 'uploading');
 }
 
 /** Suelta las miniaturas locales. Llamar al vaciar o descartar un borrador. */
+// Files whose prepare or upload is still running. A release marks them, so a
+// form that is reset or closed meanwhile gets no preview URL and no upload.
+const runningKeys = new Set<string>();
+const releasedKeys = new Set<string>();
+
 export function releasePendienteAttachments(list: readonly PendienteAttachment[]): void {
   for (const item of list) {
+    if (runningKeys.has(item.key)) releasedKeys.add(item.key);
     if (item.previewUrl && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(item.previewUrl);
   }
 }
@@ -122,6 +131,16 @@ function hasFiles(data: DataTransfer | null): boolean {
 }
 
 /**
+ * Files to take from a paste. A copy from Word or Excel carries a picture and
+ * the text: then the text paste wins and no file is taken.
+ */
+function pastedFiles(data: DataTransfer | null): File[] {
+  if (!data) return [];
+  if (Array.from(data.types ?? []).includes('text/plain')) return [];
+  return filesFromTransfer(data);
+}
+
+/**
  * Campo «Archivos»: elegir, pegar o arrastrar. Cada archivo se prepara en el
  * navegador (foto a 1600 px, HEIC a JPEG) y se sube en cuanto entra, para que
  * enviar el formulario sea inmediato. Controlado: la lista vive en el padre.
@@ -150,11 +169,22 @@ export function PendienteAttachments({
   const [live, setLive] = useState('');
   const pendingFocus = useRef<number | 'add' | null>(null);
 
-  // The latest list, for the paste/drop handlers that live on the form.
-  const valueRef = useRef(value);
-  valueRef.current = value;
   const disabledRef = useRef(disabled);
   disabledRef.current = disabled;
+
+  // Keys that are still in the list, updated at once (not on render): two adds in
+  // one tick see each other, and a file removed while it prepares is not uploaded.
+  const liveKeys = useRef(new Set<string>());
+  const seenKeys = useRef(new Set<string>());
+  const valueKeys = new Set(value.map((item) => item.key));
+  for (const key of valueKeys) {
+    seenKeys.current.add(key);
+    liveKeys.current.add(key);
+  }
+  for (const key of Array.from(liveKeys.current)) {
+    // Seen before and gone now: the parent removed it (reset, close form closed).
+    if (seenKeys.current.has(key) && !valueKeys.has(key)) liveKeys.current.delete(key);
+  }
 
   const update = useCallback(
     (key: string, patch: Partial<PendienteAttachment>) => {
@@ -165,37 +195,50 @@ export function PendienteAttachments({
 
   const run = useCallback(
     async (key: string, file: File) => {
-      let prepared: PreparePendienteFileResult;
+      runningKeys.add(key);
       try {
-        prepared = await prepare(file);
-      } catch {
-        prepared = { ok: false, problem: 'decode' };
-      }
-      if (!prepared.ok) {
-        const error = pendienteFileProblemMessage(prepared.problem, file.name);
-        update(key, { status: 'error', error });
-        setLive(error);
-        return;
-      }
-      const ready = prepared.file;
-      const previewUrl =
-        ready.mime.startsWith('image/') && typeof URL.createObjectURL === 'function'
-          ? URL.createObjectURL(ready.blob)
-          : undefined;
-      update(key, { status: 'uploading', name: ready.name, size: ready.size, mime: ready.mime, previewUrl });
-      let result: StaffPendingFileUploadResult;
-      try {
-        result = await upload(ready, kind);
-      } catch {
-        result = { ok: false };
-      }
-      if (result.ok) {
-        update(key, { status: 'ready', id: result.file.id });
-        setLive(labels.ready(ready.name));
-      } else {
-        const error = result.message?.trim() || pendienteUploadErrorMessage(0);
-        update(key, { status: 'error', error });
-        setLive(`${ready.name}: ${error}`);
+        const isLive = () => liveKeys.current.has(key) && !releasedKeys.has(key);
+        let prepared: PreparePendienteFileResult;
+        try {
+          prepared = await prepare(file);
+        } catch {
+          prepared = { ok: false, problem: 'decode' };
+        }
+        if (!prepared.ok) {
+          const error = pendienteFileProblemMessage(prepared.problem, file.name);
+          update(key, { status: 'error', error });
+          setLive(error);
+          return;
+        }
+        // Removed while it was being prepared: no preview and no upload.
+        if (!isLive()) return;
+        const ready = prepared.file;
+        const previewUrl =
+          ready.mime.startsWith('image/') && typeof URL.createObjectURL === 'function'
+            ? URL.createObjectURL(ready.blob)
+            : undefined;
+        update(key, { status: 'uploading', name: ready.name, size: ready.size, mime: ready.mime, previewUrl });
+        let result: StaffPendingFileUploadResult;
+        try {
+          result = await upload(ready, kind);
+        } catch {
+          result = { ok: false };
+        }
+        if (!isLive()) {
+          if (previewUrl) URL.revokeObjectURL(previewUrl);
+          return;
+        }
+        if (result.ok) {
+          update(key, { status: 'ready', id: result.file.id });
+          setLive(labels.ready(ready.name));
+        } else {
+          const error = result.message?.trim() || pendienteUploadErrorMessage(0);
+          update(key, { status: 'error', error });
+          setLive(`${ready.name}: ${error}`);
+        }
+      } finally {
+        runningKeys.delete(key);
+        releasedKeys.delete(key);
       }
     },
     // `labels.ready` is a plain function from props or the defaults.
@@ -206,7 +249,7 @@ export function PendienteAttachments({
   const addFiles = useCallback(
     (files: readonly File[]) => {
       if (disabledRef.current || files.length === 0) return;
-      const room = Math.max(0, max - valueRef.current.length);
+      const room = Math.max(0, max - liveKeys.current.size);
       const taken = files.slice(0, room);
       setNotice(files.length > room ? labels.tooMany(max) : null);
       if (taken.length === 0) return;
@@ -220,6 +263,7 @@ export function PendienteAttachments({
           status: 'preparing' as const,
         },
       }));
+      for (const { entry } of entries) liveKeys.current.add(entry.key);
       onChange((prev) => [...prev, ...entries.map(({ entry }) => entry)]);
       for (const { file, entry } of entries) void run(entry.key, file);
     },
@@ -231,6 +275,7 @@ export function PendienteAttachments({
     const item = value[index];
     if (!item) return;
     if (item.previewUrl) releasePendienteAttachments([item]);
+    liveKeys.current.delete(item.key);
     setNotice(null);
     // Focus the next remove button, or the add button when the list empties.
     pendingFocus.current = value.length > 1 ? Math.min(index, value.length - 2) : 'add';
@@ -251,7 +296,7 @@ export function PendienteAttachments({
     const form = zoneRef.current?.closest('form');
     if (!form) return;
     const onPaste = (event: ClipboardEvent) => {
-      const files = filesFromTransfer(event.clipboardData);
+      const files = pastedFiles(event.clipboardData);
       if (files.length === 0) return;
       event.preventDefault();
       addFiles(files);
@@ -299,7 +344,7 @@ export function PendienteAttachments({
           addFiles(filesFromTransfer(event.dataTransfer));
         },
         onPaste: (event: ReactClipboardEvent<HTMLDivElement>) => {
-          const files = filesFromTransfer(event.clipboardData);
+          const files = pastedFiles(event.clipboardData);
           if (files.length === 0) return;
           event.preventDefault();
           addFiles(files);

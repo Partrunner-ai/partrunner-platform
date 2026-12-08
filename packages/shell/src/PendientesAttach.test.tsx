@@ -276,3 +276,103 @@ describe('close from the panel', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ver foto.jpg' }));
   });
 });
+
+describe('review fixes: busy submit and Escape levels', () => {
+  it('Enter during an upload creates nothing and says why', async () => {
+    let finish!: (value: unknown) => void;
+    const uploadPendienteFile = vi.fn(
+      () =>
+        new Promise((done) => {
+          finish = done;
+        }),
+    );
+    const { user, value } = setup({ uploadPendienteFile } as Partial<StaffShellContextValue>, { ...base, canAttach: true });
+    await openForm(user);
+    await user.upload(document.querySelector<HTMLInputElement>('.pr-attach input[type="file"]')!, pdf());
+    await waitFor(() => expect(uploadPendienteFile).toHaveBeenCalled());
+    await user.click(screen.getByRole('textbox', { name: 'Qué hay que hacer' }));
+    await user.keyboard('{Enter}');
+    expect(value.createPendiente).not.toHaveBeenCalled();
+    expect(screen.getByText('Espera a que termine de subir el archivo.').closest('[role="status"]')).toBeTruthy();
+    finish({ ok: true, file: { id: FILE_ID, name: 'factura.pdf', mime: 'application/pdf', size: 10 } });
+    await screen.findByRole('button', { name: 'Quitar factura.pdf' });
+    await waitFor(() => expect(screen.queryByText('Espera a que termine de subir el archivo.')).toBeNull());
+    await user.click(screen.getByRole('textbox', { name: 'Qué hay que hacer' }));
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(value.createPendiente).toHaveBeenCalledTimes(1));
+  });
+
+  async function openDetail(overrides: Partial<StaffShellContextValue> = {}) {
+    const ctx = setup(overrides, { ...base, canAttach: true });
+    await ctx.user.click(trigger());
+    await ctx.user.click(screen.getByRole('button', { name: /^Ver detalle/ }));
+    await screen.findByRole('heading', { name: 'Revisar factura' });
+    return ctx;
+  }
+  const trayOpen = () => trigger().getAttribute('aria-expanded') === 'true';
+
+  it('Escape closes the picture first, also when focus is outside it', async () => {
+    const { user } = await openDetail();
+    await user.click(screen.getByRole('button', { name: 'Ver foto.jpg' }));
+    // A click on the picture moves focus out of the viewer's close button.
+    await user.click(screen.getByRole('img', { name: 'foto.jpg' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'foto.jpg' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Revisar factura' })).toBeTruthy();
+  });
+
+  it('Escape keeps a close form with a typed note, then detail, list, closed', async () => {
+    const { user } = await openDetail();
+    await user.click(screen.getByRole('button', { name: 'Hecho' }));
+    const form = screen.getByRole('form', { name: 'Marcar como hecho' });
+    await user.type(within(form).getByRole('textbox', { name: 'Nota (opcional)' }), 'A medias');
+    await user.keyboard('{Escape}');
+    // The draft stays: the form is still there with the note.
+    const kept = screen.getByRole('form', { name: 'Marcar como hecho' });
+    expect((within(kept).getByRole('textbox', { name: 'Nota (opcional)' }) as HTMLTextAreaElement).value).toBe('A medias');
+    await user.clear(within(kept).getByRole('textbox', { name: 'Nota (opcional)' }));
+    // An empty close form goes back to the detail.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('form', { name: 'Marcar como hecho' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Revisar factura' })).toBeTruthy();
+    // The detail goes back to the list.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('heading', { name: 'Revisar factura' })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Ver detalle/ })).toBeTruthy();
+    // Only the list closes the tray.
+    await user.keyboard('{Escape}');
+    expect(trayOpen()).toBe(false);
+  });
+
+  it('Escape in «Nuevo pendiente» with text goes back to the list and keeps the draft', async () => {
+    const { user } = setup({}, { ...base, canAttach: true });
+    await openForm(user);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('textbox', { name: 'Qué hay que hacer' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Nuevo pendiente' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Nuevo pendiente' }));
+    expect((screen.getByRole('textbox', { name: 'Qué hay que hacer' }) as HTMLTextAreaElement).value).toBe('Revisar factura');
+  });
+
+  it('Escape in an empty «Nuevo pendiente» closes the tray', async () => {
+    const { user } = setup({}, { ...base, canAttach: true });
+    await user.click(trigger());
+    await user.click(screen.getByRole('button', { name: 'Nuevo pendiente' }));
+    await screen.findByRole('option', { name: /Persona Dos/ });
+    // The first Escape closes the open people list (as in 2.11), the next one the tray.
+    await user.keyboard('{Escape}');
+    expect(trayOpen()).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(trayOpen()).toBe(false);
+  });
+
+  it('without canAttach, Escape in a typed form closes the tray as in 2.11', async () => {
+    const { user } = setup();
+    await openForm(user);
+    await user.keyboard('{Escape}');
+    expect(trayOpen()).toBe(false);
+    // The draft is still kept, as in 2.11.
+    await user.click(trigger());
+    expect((screen.getByRole('textbox', { name: 'Qué hay que hacer' }) as HTMLTextAreaElement).value).toBe('Revisar factura');
+  });
+});
