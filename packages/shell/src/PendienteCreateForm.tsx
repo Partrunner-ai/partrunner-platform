@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { AlertCircle, Search, X } from 'lucide-react';
 import { foldText } from './GoToPalette';
@@ -14,7 +15,6 @@ import type { StaffPendingPerson, StaffPendingUrgency } from './StaffShellContex
 export const PENDIENTE_TITLE_MAX = 140;
 /** Desde aquí el contador avisa que se acaba el espacio. */
 const TITLE_NEAR_LIMIT = 120;
-/** Cuántas personas lista el buscador a la vez. */
 const URGENCIES: readonly StaffPendingUrgency[] = ['alta', 'normal', 'baja'];
 
 export interface PendienteDraft {
@@ -192,6 +192,18 @@ export function PendienteCreateForm({
     if (focusSubmitKey > 0) submitRef.current?.focus();
   }, [focusSubmitKey]);
 
+  // The list scrolls under a resting cursor on ArrowDown and the browser may then send a
+  // synthetic move. Only a move to new screen coordinates changes the active row; this does
+  // not depend on `movementX/Y`, which is not reliable in every browser.
+  const lastPointer = useRef<{ x: number; y: number } | null>(null);
+  const onOptionPointerMove = (event: ReactPointerEvent<HTMLElement>, index: number) => {
+    const last = lastPointer.current;
+    lastPointer.current = { x: event.clientX, y: event.clientY };
+    // First event: no earlier position to compare, so it cannot prove a real move.
+    if (!last || (last.x === event.clientX && last.y === event.clientY)) return;
+    setActive(index);
+  };
+
   const choose = (person: StaffPendingPerson) => {
     pendingFocus.current = 'task';
     setListOpen(false);
@@ -360,7 +372,7 @@ export function PendienteCreateForm({
                         data-active={index === safeActive ? 'true' : undefined}
                         // Keep focus in the input so the list does not close before the click.
                         onMouseDown={(event) => event.preventDefault()}
-                        onMouseMove={() => setActive(index)}
+                        onPointerMove={(event) => onOptionPointerMove(event, index)}
                         onClick={() => choose(person)}
                       >
                         <span className="pr-pendientes__avatar" aria-hidden>

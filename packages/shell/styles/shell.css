@@ -1431,6 +1431,12 @@ a.pr-sidebar__brand:focus-visible {
   border-color: var(--pr-accent-strong, var(--pr-accent));
   box-shadow: var(--pr-focus-ring);
 }
+/* Forced colors drop `box-shadow`: keep a visible focus indicator on the search box. */
+@media (forced-colors: active) {
+  .pr-pendientes__search:focus-within {
+    outline: 2px solid Highlight;
+  }
+}
 .pr-pendientes__input {
   flex: 1;
   min-width: 0;
