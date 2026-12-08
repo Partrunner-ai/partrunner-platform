@@ -285,3 +285,34 @@ shows «Listo: quedó para {name}.» plus `message`, then calls
 the draft and shows `message`; a rejection shows a generic error. The shell
 holds no rule about who can receive a pendiente: the host decides.
 
+## Detail, files and close note (`canAttach`)
+
+Only with `pendientes.canAttach: true` (strict). Without it the tray is the same
+as 2.11: no «Detalle», no files, no clip, no detail panel.
+
+- «Nuevo pendiente» adds «Detalle» (optional, ≤2000) and up to 3 files when
+  `uploadPendienteFile` exists. `createPendiente` then also gets `detail` and
+  `fileIds`, each only when not empty.
+- A row with `fileCount > 0` shows a clip and the count. A row with
+  `manual: true` or files opens a detail panel when `loadPendiente` and
+  `pendienteFileHref` exist.
+- The panel closes with «Hecho» (optional note, 1 file) or «Cancelar
+  pendiente» (optional note) through `closePendiente`.
+
+```ts
+uploadPendienteFile?: (file: PreparedPendienteFile, kind: 'create' | 'close') => Promise<StaffPendingFileUploadResult>;
+loadPendiente?: (itemId: string) => Promise<StaffPendienteDetail | null>; // null = not found
+closePendiente?: (input: { id: string; action: 'done' | 'cancel'; note?: string; fileIds?: string[] }) => Promise<StaffPendingCreateResult>;
+pendienteFileHref?: (fileId: string) => string;
+```
+
+Apps without their own server actions can spread
+`createPendientesHttpClient({ app: '<sub>' })` into the context. It calls
+`/api/staff-shell/pendientes` on the same origin and maps every refusal to
+Spanish text.
+
+Files: JPG, PNG, WebP and PDF, 4 MB each. The browser shrinks photos to 1600 px
+on the long side and re-encodes JPEG/WebP (this also drops GPS data). HEIC
+becomes JPEG when the browser can open it (Safari); other browsers show
+«Este navegador no puede abrir la foto HEIC…». No HEIC library is bundled.
+

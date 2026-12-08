@@ -6,6 +6,7 @@ import {
   StaffShellProvider,
   type LinkComponent,
   type ShellNavigateEvent,
+  type StaffPendienteDetail,
   type StaffPendientesState,
   type StaffShellContextValue,
   type StaffShellPage,
@@ -40,7 +41,7 @@ function readFavorites(): string[] {
 
 /** Fixture: «Te toca» (mine) and «De tu equipo» (team), and counts per app. */
 const PENDIENTES: StaffPendientesState = {
-  mine: 2,
+  mine: 3,
   team: 3,
   teamLabel: 'Finanzas',
   href: '/inicio#pendientes',
@@ -48,7 +49,19 @@ const PENDIENTES: StaffPendientesState = {
     nexus: { mine: 2, team: 1 },
     liveops: { mine: 0, team: 2 },
   },
+  canCreate: true,
+  canAttach: true,
   items: [
+    {
+      id: 'm1',
+      bucket: 'mine',
+      verb: 'Hacer',
+      queue: 'Pendiente de Persona Dos',
+      title: 'Revisar factura de casetas',
+      ageLabel: 'hace 2 h',
+      fileCount: 2,
+      manual: true,
+    },
     {
       id: 'p1',
       bucket: 'mine',
@@ -64,6 +77,42 @@ const PENDIENTES: StaffPendientesState = {
     { id: 'p4', bucket: 'team', verb: 'Aprobar', queue: 'Ajustes', title: 'Ajustes CxP · semana 47', subtitle: '12 ajustes' },
   ],
 };
+
+/** A drawn «photo» so the demo has a picture without a real file. */
+const DEMO_PHOTO = `data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200" viewBox="0 0 160 120">' +
+    '<rect width="160" height="120" fill="#dbe4ee"/><rect y="78" width="160" height="42" fill="#9aa9b8"/>' +
+    '<rect x="22" y="40" width="70" height="44" rx="3" fill="#f4f6f8"/><rect x="92" y="54" width="38" height="30" rx="3" fill="#e2e8ee"/>' +
+    '<circle cx="42" cy="88" r="9" fill="#2b3440"/><circle cx="112" cy="88" r="9" fill="#2b3440"/>' +
+    '<rect x="30" y="48" width="40" height="6" rx="2" fill="#c4ccd5"/></svg>',
+)}`;
+
+const DEMO_DETAIL: StaffPendienteDetail = {
+  id: 'demo-1',
+  itemId: 'm1',
+  title: 'Revisar factura de casetas',
+  detail: 'La factura de la semana 48 no cuadra con el reporte de casetas.\nVer la foto del ticket y el PDF.',
+  urgency: 'alta',
+  dueAt: new Date(Date.now() + 26 * 3600_000).toISOString(),
+  createdAt: new Date(Date.now() - 2 * 3600_000).toISOString(),
+  state: 'open',
+  doneAt: null,
+  closeNote: null,
+  createdBy: { id: 'u2', name: 'Persona Dos' },
+  assignee: { id: 'demo', name: 'Persona Uno' },
+  files: [
+    { id: 'photo-1', kind: 'create', name: 'ticket-caseta.jpg', mime: 'image/jpeg', size: 284_000, width: 1600, height: 1200 },
+    { id: 'pdf-1', kind: 'create', name: 'factura-semana-48.pdf', mime: 'application/pdf', size: 96_000, width: null, height: null },
+  ],
+};
+
+const DEMO_PEOPLE = [
+  { id: 'u2', name: 'Persona Dos', detail: 'Finanzas' },
+  { id: 'u3', name: 'Persona Tres', detail: 'LiveOps' },
+];
+
+const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+let demoFileId = 0;
 
 const PAGES: StaffShellPage[] = SIM_APPS.flatMap((app) =>
   simPages(app).map((page) => ({
@@ -214,7 +263,7 @@ export function NavigationDemo() {
 
   const staff = useMemo<StaffShellContextValue>(
     () => ({
-      user: { id: 'demo', name: 'Ada Lovelace', email: 'ada@example.com' },
+      user: { id: 'demo', name: 'Persona Uno', email: 'persona.uno@example.com' },
       profileHref: '#profile',
       preferences: { locale: 'es', theme: 'system', favoriteApps: favorites },
       notifications: { unreadCount: 0, href: '#notifications', items: [] },
@@ -223,6 +272,26 @@ export function NavigationDemo() {
       pages: PAGES,
       pendientes: PENDIENTES,
       claimPendiente: () => new Promise<void>((resolve) => window.setTimeout(resolve, 600)),
+      // Fake host: no call leaves the page.
+      loadPendingPeople: async () => DEMO_PEOPLE,
+      createPendiente: async () => {
+        await wait(500);
+        return { ok: true, message: 'Persona Dos lo verá en su bandeja.' };
+      },
+      uploadPendienteFile: async (file) => {
+        await wait(700);
+        demoFileId += 1;
+        return { ok: true, file: { id: `demo-file-${demoFileId}`, name: file.name, mime: file.mime, size: file.size } };
+      },
+      loadPendiente: async () => {
+        await wait(300);
+        return DEMO_DETAIL;
+      },
+      closePendiente: async () => {
+        await wait(500);
+        return { ok: true };
+      },
+      pendienteFileHref: (fileId) => (fileId.startsWith('photo') ? DEMO_PHOTO : '#archivo-demo'),
       setFavoriteApps: setFavorites,
     }),
     [favorites, setFavorites],

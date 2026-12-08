@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronLeft, ListTodo, Plus } from 'lucide-react';
+import { Check, ChevronLeft, ListTodo, Paperclip, Plus } from 'lucide-react';
 import type {
   StaffLocale,
+  StaffPendienteDetail,
+  StaffPendingCloseInput,
+  StaffPendingFileKind,
+  StaffPendingFileUploadResult,
   StaffPendientesState,
   StaffPendingCreateInput,
   StaffPendingCreateResult,
@@ -18,7 +22,17 @@ import {
   type PendingPeopleState,
 } from './PendienteCreateForm';
 import { formatPendingCount, isSafePendienteHref, pendingTone } from './pendientes';
+import { PendienteDetailPanel, type PendienteCloseAction } from './PendienteDetailPanel';
+import {
+  PENDIENTE_UPLOAD_WAIT,
+  pendienteAttachmentIds,
+  pendienteAttachmentsBusy,
+  releasePendienteAttachments,
+  type PendienteAttachment,
+} from './PendienteAttachments';
+import type { PreparedPendienteFile } from './pendienteFiles';
 import { useDismiss } from './useDismiss';
+import { PendienteEscapeContext } from './pendienteEscape';
 
 export interface PendientesTrayLabels extends PendienteFormLabels {
   /** Botón del encabezado que abre el formulario. */
@@ -50,6 +64,15 @@ export interface PendientesTrayLabels extends PendienteFormLabels {
   teamNamed: (team: string) => string;
   /** «y 3 más». */
   more: (count: number) => string;
+  /** Título del panel de un pendiente. */
+  detailTitle: string;
+  /** Nombre accesible del título de una fila que abre el detalle. */
+  openDetail: (title: string) => string;
+  /** Nombre accesible del clip de una fila. */
+  fileCount: (count: number) => string;
+  /** «Listo: «X» quedó como hecho.» */
+  closedDone: (title: string) => string;
+  closedCancel: (title: string) => string;
 }
 
 export interface PendientesTrayProps {
@@ -73,6 +96,19 @@ export interface PendientesTrayProps {
   onCreate?: (input: StaffPendingCreateInput) => Promise<StaffPendingCreateResult>;
   /** Se llama tras crear bien un pendiente, para pedir los datos otra vez. */
   onCreated?: () => StaffShellMutation;
+  /** Sube un archivo. Con `pendientes.canAttach === true` aparece «Archivos». */
+  onUploadFile?: (file: PreparedPendienteFile, kind: StaffPendingFileKind) => Promise<StaffPendingFileUploadResult>;
+  /**
+   * Trae un pendiente manual. Con `canAttach`, esto y `fileHref`, el título de
+   * una fila manual (o con archivos) abre su detalle en la bandeja.
+   */
+  onLoadPendiente?: (id: string) => Promise<StaffPendienteDetail | null>;
+  /** «Hecho» o «Cancelar» desde el detalle. */
+  onClosePendiente?: (input: StaffPendingCloseInput) => Promise<StaffPendingCreateResult>;
+  /** Se llama tras cerrar bien un pendiente, para pedir los datos otra vez. */
+  onPendienteClosed?: () => StaffShellMutation;
+  /** URL de un archivo. */
+  fileHref?: (fileId: string) => string;
   labels?: Partial<PendientesTrayLabels>;
   className?: string;
 }
@@ -115,6 +151,14 @@ const MESSAGES: Record<StaffLocale, PendientesTrayLabels> = {
     submitting: 'Creando…',
     created: (name) => `Listo: quedó para ${name}.`,
     createError: 'No pudimos crear el pendiente. Intenta de nuevo.',
+    detail: 'Detalle',
+    detailOptional: '(opcional)',
+    detailPlaceholder: 'Contexto, números o pasos que ayuden a resolverlo',
+    detailTitle: 'Pendiente',
+    openDetail: (title) => `Ver detalle: ${title}`,
+    fileCount: (count) => (count === 1 ? '1 archivo' : `${count} archivos`),
+    closedDone: (title) => `Listo: «${title}» quedó como hecho.`,
+    closedCancel: (title) => `Cancelaste «${title}».`,
   },
   en: {
     trigger: 'To-dos',
@@ -153,6 +197,14 @@ const MESSAGES: Record<StaffLocale, PendientesTrayLabels> = {
     submitting: 'Creating…',
     created: (name) => `Done: assigned to ${name}.`,
     createError: 'We could not create the to-do. Try again.',
+    detail: 'Detail',
+    detailOptional: '(optional)',
+    detailPlaceholder: 'Context, numbers or steps that help',
+    detailTitle: 'To-do',
+    openDetail: (title) => `See detail: ${title}`,
+    fileCount: (count) => (count === 1 ? '1 file' : `${count} files`),
+    closedDone: (title) => `Done: «${title}» is marked done.`,
+    closedCancel: (title) => `You cancelled «${title}».`,
   },
 };
 
@@ -170,6 +222,11 @@ export function PendientesTray({
   onLoadPeople,
   onCreate,
   onCreated,
+  onUploadFile,
+  onLoadPendiente,
+  onClosePendiente,
+  onPendienteClosed,
+  fileHref,
   labels: labelOverrides,
   className,
 }: PendientesTrayProps) {
@@ -183,7 +240,9 @@ export function PendientesTray({
   const popoverId = useId();
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
-  useDismiss(wrapperRef, open, close, triggerRef);
+  // Escape goes back one level; see `escapeStep` below.
+  const escapeRef = useRef<() => boolean>(() => false);
+  useDismiss(wrapperRef, open, close, triggerRef, () => escapeRef.current());
 
   useEffect(() => {
     if (open) popoverRef.current?.focus();
@@ -199,8 +258,14 @@ export function PendientesTray({
   // «Nuevo pendiente»: the draft and the view live here, so closing the
   // popover (which unmounts it) keeps both.
   const canCreate = pendientes.canCreate === true && onLoadPeople !== undefined && onCreate !== undefined;
-  const [view, setView] = useState<'list' | 'form'>('list');
+  // Detail, files and close notes: only with a strict `canAttach`. Without it the tray is 2.11.
+  const canAttach = pendientes.canAttach === true;
+  const attachInForm = canCreate && canAttach;
+  const canOpenDetail = canAttach && onLoadPendiente !== undefined && fileHref !== undefined;
+  const [view, setView] = useState<'list' | 'form' | 'detail'>('list');
+  const [detailItem, setDetailItem] = useState<StaffPendingItem | null>(null);
   const showForm = canCreate && view === 'form';
+  const showDetail = canOpenDetail && view === 'detail' && detailItem !== null;
   const [draft, setDraft] = useState<PendienteDraft>(EMPTY_PENDIENTE_DRAFT);
   const [people, setPeople] = useState<PendingPeopleState>({ status: 'idle', list: [] });
   const [submitting, setSubmitting] = useState(false);
@@ -209,7 +274,8 @@ export function PendientesTray({
   const [focusSubmitKey, setFocusSubmitKey] = useState(0);
   const createRef = useRef<HTMLButtonElement>(null);
   const confirmationRef = useRef<HTMLParagraphElement>(null);
-  const pendingFocus = useRef<'create' | 'confirmation' | 'form' | null>(null);
+  const pendingFocus = useRef<'create' | 'confirmation' | 'form' | 'detail' | 'row' | null>(null);
+  const lastDetailId = useRef<string | null>(null);
   const peopleLoading = useRef(false);
   const submittingRef = useRef(false);
 
@@ -223,6 +289,13 @@ export function PendientesTray({
     pendingFocus.current = null;
     if (target === 'create') createRef.current?.focus();
     else if (target === 'confirmation') confirmationRef.current?.focus();
+    else if (target === 'detail') popoverRef.current?.querySelector<HTMLElement>('.pr-pendientes__back')?.focus();
+    else if (target === 'row') {
+      const rowId = lastDetailId.current;
+      const rows = popoverRef.current?.querySelectorAll<HTMLElement>('[data-detail-id]') ?? [];
+      const row = Array.from(rows).find((node) => node.dataset.detailId === rowId);
+      (row ?? popoverRef.current)?.focus();
+    }
     else popoverRef.current?.querySelector<HTMLElement>('[data-first-field]')?.focus();
   });
 
@@ -260,6 +333,57 @@ export function PendientesTray({
     pendingFocus.current = 'create';
   };
 
+  const openDetail = (item: StaffPendingItem) => {
+    setConfirmation(null);
+    setDetailItem(item);
+    lastDetailId.current = item.id;
+    setView('detail');
+    pendingFocus.current = 'detail';
+  };
+
+  const detailBack = () => {
+    setView('list');
+    setDetailItem(null);
+    pendingFocus.current = 'row';
+  };
+
+  // Escape with `canAttach`: viewer, then close form, then detail, then list.
+  // The «Nuevo pendiente» form with something typed goes back to the list and
+  // keeps the draft. Without `canAttach` this is 2.11: Escape closes the tray.
+  const detailEscape = useRef<(() => boolean) | null>(null);
+  escapeRef.current = () => {
+    if (showDetail) {
+      if (detailEscape.current?.()) return true;
+      detailBack();
+      return true;
+    }
+    if (showForm && attachInForm) {
+      const typed =
+        draft.person !== null || draft.title.trim() !== '' || draft.detail.trim() !== '' || draft.files.length > 0;
+      if (typed) {
+        backToList();
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const pendienteClosed = (action: PendienteCloseAction, detail: StaffPendienteDetail) => {
+    setConfirmation(action === 'done' ? labels.closedDone(detail.title) : labels.closedCancel(detail.title));
+    setView('list');
+    setDetailItem(null);
+    pendingFocus.current = 'confirmation';
+    void onPendienteClosed?.();
+  };
+
+  const setDraftFiles = useCallback(
+    (update: (prev: PendienteAttachment[]) => PendienteAttachment[]) => {
+      setDraft((prev) => ({ ...prev, files: update(prev.files) }));
+      setFormError(null);
+    },
+    [],
+  );
+
   const editDraft = (update: Partial<PendienteDraft>) => {
     setDraft((prev) => ({ ...prev, ...update }));
     setFormError(null);
@@ -269,12 +393,23 @@ export function PendientesTray({
     const person = draft.person;
     const title = draft.title.trim();
     if (!onCreate || submittingRef.current || !person || title === '') return;
+    if (attachInForm && pendienteAttachmentsBusy(draft.files)) {
+      setFormError(PENDIENTE_UPLOAD_WAIT);
+      return;
+    }
     submittingRef.current = true;
     setSubmitting(true);
     setFormError(null);
     let result: StaffPendingCreateResult | undefined;
     try {
-      result = await onCreate({ assigneeId: person.id, title, urgency: draft.urgency });
+      const input: StaffPendingCreateInput = { assigneeId: person.id, title, urgency: draft.urgency };
+      if (attachInForm) {
+        const detail = draft.detail.trim();
+        if (detail !== '') input.detail = detail;
+        const fileIds = pendienteAttachmentIds(draft.files);
+        if (fileIds.length > 0) input.fileIds = fileIds;
+      }
+      result = await onCreate(input);
     } catch {
       result = undefined;
     }
@@ -283,6 +418,7 @@ export function PendientesTray({
     const message = typeof result?.message === 'string' ? result.message.trim() : '';
     if (result?.ok === true) {
       setConfirmation(message ? `${labels.created(person.name)} ${message}` : labels.created(person.name));
+      releasePendienteAttachments(draft.files);
       setDraft(EMPTY_PENDIENTE_DRAFT);
       setView('list');
       pendingFocus.current = 'confirmation';
@@ -364,13 +500,40 @@ export function PendientesTray({
         </a>
       );
     }
+    const files = canAttach && typeof item.fileCount === 'number' && item.fileCount > 0 ? item.fileCount : 0;
+    const opensDetail = canOpenDetail && (item.manual === true || files > 0);
+    const clip =
+      files > 0 ? (
+        <span className="pr-pendientes__clip" title={labels.fileCount(files)}>
+          <Paperclip size={12} aria-hidden />
+          <span aria-hidden>{files}</span>
+          <span className="pr-sr-only">{labels.fileCount(files)}</span>
+        </span>
+      ) : null;
     return (
       <div key={item.id} className="pr-pendientes__row" data-bucket={item.bucket}>
         <span className="pr-pendientes__copy">
-          <span className="pr-pendientes__title">
-            {item.verb} · {item.title}
-          </span>
-          {meta && <span className="pr-pendientes__meta">{meta}</span>}
+          {opensDetail ? (
+            <button
+              type="button"
+              className="pr-pendientes__title pr-pendientes__title-btn"
+              data-detail-id={item.id}
+              aria-label={labels.openDetail(`${item.verb} · ${item.title}`)}
+              onClick={() => openDetail(item)}
+            >
+              {item.verb} · {item.title}
+            </button>
+          ) : (
+            <span className="pr-pendientes__title">
+              {item.verb} · {item.title}
+            </span>
+          )}
+          {meta || clip ? (
+            <span className="pr-pendientes__meta">
+              {meta}
+              {clip}
+            </span>
+          ) : null}
           {state === 'error' && (
             <span className="pr-pendientes__error" role="alert">
               {labels.claimError}
@@ -435,9 +598,40 @@ export function PendientesTray({
         error={formError}
         onSubmit={() => void submitPendiente()}
         focusSubmitKey={focusSubmitKey}
+        attach={attachInForm ? { upload: onUploadFile, onFilesChange: setDraftFiles } : undefined}
       />
     </>
   );
+
+  const detailView =
+    showDetail && detailItem ? (
+      <>
+        <div className="pr-notifications__header pr-pendientes__formhead">
+          <button
+            type="button"
+            className="pr-pendientes__back"
+            aria-label={labels.back}
+            title={labels.back}
+            onClick={detailBack}
+          >
+            <ChevronLeft size={18} aria-hidden />
+          </button>
+          <h2>{labels.detailTitle}</h2>
+        </div>
+        <PendienteEscapeContext.Provider value={detailEscape}>
+        <PendienteDetailPanel
+          key={detailItem.id}
+          id={detailItem.id}
+          itemId={detailItem.id}
+          load={onLoadPendiente}
+          fileHref={fileHref}
+          onClosePendiente={onClosePendiente}
+          upload={onUploadFile}
+          onClosed={pendienteClosed}
+        />
+        </PendienteEscapeContext.Provider>
+      </>
+    ) : null;
 
   const listView = (
     <>
@@ -530,7 +724,7 @@ export function PendientesTray({
           aria-label={labels.title}
           tabIndex={-1}
         >
-          {showForm ? formView : listView}
+          {showForm ? formView : showDetail ? detailView : listView}
         </section>
       )}
     </div>

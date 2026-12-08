@@ -1,4 +1,5 @@
 import type { StaffBellSound } from './bellSound';
+import type { PreparedPendienteFile } from './pendienteFiles';
 import {
   createContext,
   useContext,
@@ -87,6 +88,13 @@ export interface StaffPendingItem {
   href?: string;
   /** «hace 3 h», ya localizado por el anfitrión. */
   ageLabel?: string;
+  /** Archivos de un pendiente manual. Con `canAttach`, la fila muestra un clip con el número. */
+  fileCount?: number;
+  /**
+   * Es un pendiente manual: con `canAttach` y `loadPendiente`, su título abre
+   * el detalle en la bandeja. Una fila con `fileCount` también lo abre.
+   */
+  manual?: boolean;
 }
 
 export interface StaffPendingAppCount {
@@ -118,6 +126,12 @@ export interface StaffPendientesState {
    * y `createPendiente` en el contexto.
    */
   canCreate?: boolean;
+  /**
+   * La persona puede adjuntar archivos y escribir el detalle de un pendiente
+   * manual, y ver su detalle. Sólo `true` cuenta; ausente o `false` = la
+   * bandeja se ve y actúa como en 2.11.
+   */
+  canAttach?: boolean;
 }
 
 /** Una persona a la que se le puede dejar un pendiente. */
@@ -135,6 +149,55 @@ export interface StaffPendingCreateInput {
   /** Ya recortado, de 1 a 140 caracteres. */
   title: string;
   urgency: StaffPendingUrgency;
+  /** Sólo con `canAttach`: ya recortado, de 1 a 2000 caracteres. Ausente si está vacío. */
+  detail?: string;
+  /** Sólo con `canAttach`: ids que regresó `uploadPendienteFile`, de 1 a 3. Ausente si no hay. */
+  fileIds?: string[];
+}
+
+/** `create` = adjunto al crear; `close` = adjunto al marcar «Hecho». */
+export type StaffPendingFileKind = 'create' | 'close';
+
+export type StaffPendingFileUploadResult =
+  | { ok: true; file: { id: string; name: string; mime: string; size: number } }
+  | { ok: false; message?: string };
+
+export interface StaffPendienteFile {
+  id: string;
+  kind: StaffPendingFileKind;
+  name: string;
+  mime: string;
+  size: number;
+  width: number | null;
+  height: number | null;
+}
+
+/** Un pendiente manual, como lo regresa `GET /api/staff-shell/pendientes/[id]`. */
+export interface StaffPendienteDetail {
+  id: string;
+  /** Id del ITEM de Pendientes: es el que se manda al cerrar. */
+  itemId: string | null;
+  title: string;
+  detail: string | null;
+  urgency: string;
+  dueAt: string | null;
+  createdAt: string | null;
+  state: string;
+  doneAt: string | null;
+  closeNote: string | null;
+  createdBy: { id: string; name: string | null };
+  assignee: { id: string; name: string | null };
+  files: StaffPendienteFile[];
+}
+
+export interface StaffPendingCloseInput {
+  /** Id del ITEM de Pendientes. */
+  id: string;
+  action: 'done' | 'cancel';
+  /** Ya recortada, hasta 2000 caracteres. */
+  note?: string;
+  /** Sólo con `done`: a lo sumo 1 id. */
+  fileIds?: string[];
 }
 
 export interface StaffPendingCreateResult {
@@ -221,6 +284,22 @@ export interface StaffShellContextValue {
    * terminar bien, la bandeja llama `refreshPendientes`.
    */
   createPendiente?: (input: StaffPendingCreateInput) => Promise<StaffPendingCreateResult>;
+  /**
+   * Sube un archivo ya preparado (`preparePendienteFile`). Con `canAttach` y
+   * esto, el formulario muestra «Archivos» y el cierre «Hecho» acepta uno.
+   * `createPendientesHttpClient` lo implementa con `POST files`.
+   */
+  uploadPendienteFile?: (file: PreparedPendienteFile, kind: StaffPendingFileKind) => Promise<StaffPendingFileUploadResult>;
+  /**
+   * Trae un pendiente manual por su id o el id de su item. `null` = no existe
+   * o la persona no lo puede ver. Con `canAttach`, esto y `pendienteFileHref`,
+   * el título de una fila manual abre el detalle.
+   */
+  loadPendiente?: (id: string) => Promise<StaffPendienteDetail | null>;
+  /** «Hecho» o «Cancelar» desde el detalle. Mismo trato que `createPendiente`. */
+  closePendiente?: (input: StaffPendingCloseInput) => Promise<StaffPendingCreateResult>;
+  /** URL del mismo origen que entrega un archivo (imagen en línea, PDF como descarga). */
+  pendienteFileHref?: (fileId: string) => string;
   signOut?: () => StaffShellMutation;
   /** Optional cross-app page index for the «Ir a» palette (`navigation="unified"`). */
   pages?: readonly StaffShellPage[];

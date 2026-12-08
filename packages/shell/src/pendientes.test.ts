@@ -194,6 +194,23 @@ describe('pendientes in the snapshot', () => {
     }
   });
 
+  it('keeps canAttach only when it is strictly true', () => {
+    expect(normalizePendientes({ ...block, canAttach: true })!.canAttach).toBe(true);
+    for (const canAttach of [false, 'true', 1, null, undefined]) {
+      const parsed = normalizePendientes({ ...block, canAttach });
+      expect(parsed && 'canAttach' in parsed).toBe(false);
+    }
+    const parsed = parseStaffShellSnapshot({ ...snapshot, pendientes: { ...block, canAttach: true } });
+    expect(parsed.pendientes?.canAttach).toBe(true);
+  });
+
+  it('keeps fileCount as a positive integer and manual only when true', () => {
+    const read = (extra: Record<string, unknown>) => normalizePendientes({ ...block, items: [{ ...item, ...extra }] })!.items[0]!;
+    expect(read({ fileCount: 3, manual: true })).toMatchObject({ fileCount: 3, manual: true });
+    for (const fileCount of [0, -1, 1.5, '2', null]) expect('fileCount' in read({ fileCount })).toBe(false);
+    for (const manual of [false, 'true', 1]) expect('manual' in read({ manual })).toBe(false);
+  });
+
   it('carries canCreate through the snapshot parser', () => {
     const on = parseStaffShellSnapshot({ ...snapshot, pendientes: { ...block, canCreate: true } });
     expect(on.pendientes).toEqual({ ...block, canCreate: true });
