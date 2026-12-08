@@ -1388,7 +1388,7 @@ a.pr-sidebar__brand:focus-visible {
 .pr-pendientes__form-body {
   /* The popover clips (`overflow: hidden`), so the body scrolls; the submit row
      below always stays in view. The people list has its own scroll. */
-  max-height: min(440px, calc(100vh - 210px));
+  max-height: min(520px, calc(100vh - 210px));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 14px 16px 16px;
