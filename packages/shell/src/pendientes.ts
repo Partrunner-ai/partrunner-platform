@@ -63,6 +63,9 @@ function normalizeItem(value: unknown): StaffPendingItem | undefined {
   if (subtitle !== undefined) item.subtitle = subtitle;
   if (isSafePendienteHref(href)) item.href = href;
   if (ageLabel !== undefined) item.ageLabel = ageLabel;
+  // A bad count or flag is dropped; the row stays.
+  if (isCount(value.fileCount) && value.fileCount > 0) item.fileCount = value.fileCount;
+  if (value.manual === true) item.manual = true;
   return item;
 }
 
@@ -112,6 +115,8 @@ export function normalizePendientes(
   if (isNonEmptyString(value.teamLabel) && value.teamLabel.trim().length <= 40) result.teamLabel = value.teamLabel.trim();
   // Only a strict `true` turns on «Nuevo pendiente»; `"true"`, `1` or `false` leave the key out.
   if (value.canCreate === true) result.canCreate = true;
+  // Same rule for files and detail: only a strict `true`.
+  if (value.canAttach === true) result.canAttach = true;
   if (value.byApp !== undefined) {
     const byApp = normalizeByApp(value.byApp);
     if (byApp) return { ...result, byApp };

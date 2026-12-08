@@ -9,7 +9,14 @@ import {
 } from 'react';
 import { AlertCircle, Search, X } from 'lucide-react';
 import { foldText } from './GoToPalette';
-import type { StaffPendingPerson, StaffPendingUrgency } from './StaffShellContext';
+import type {
+  StaffPendingFileKind,
+  StaffPendingFileUploadResult,
+  StaffPendingPerson,
+  StaffPendingUrgency,
+} from './StaffShellContext';
+import { PendienteAttachments, type PendienteAttachment } from './PendienteAttachments';
+import { PENDIENTE_CREATE_FILES_MAX, PENDIENTE_TEXT_MAX, type PreparedPendienteFile } from './pendienteFiles';
 
 /** Lo más largo que puede ser el texto de un pendiente manual. */
 export const PENDIENTE_TITLE_MAX = 140;
@@ -22,6 +29,10 @@ export interface PendienteDraft {
   query: string;
   title: string;
   urgency: StaffPendingUrgency;
+  /** Sólo con `canAttach`. */
+  detail: string;
+  /** Sólo con `canAttach` y `uploadPendienteFile`. */
+  files: PendienteAttachment[];
 }
 
 export const EMPTY_PENDIENTE_DRAFT: PendienteDraft = {
@@ -29,7 +40,12 @@ export const EMPTY_PENDIENTE_DRAFT: PendienteDraft = {
   query: '',
   title: '',
   urgency: 'normal',
+  detail: '',
+  files: [],
 };
+
+/** Desde aquí el contador del detalle avisa. */
+const DETAIL_NEAR_LIMIT = 1800;
 
 export interface PendingPeopleState {
   status: 'idle' | 'loading' | 'error' | 'ready';
@@ -55,6 +71,18 @@ export interface PendienteFormLabels {
   urgencyBaja: string;
   submit: string;
   submitting: string;
+  /** «Detalle», sólo con `canAttach`. */
+  detail: string;
+  detailOptional: string;
+  detailPlaceholder: string;
+}
+
+/** «Detalle» y «Archivos» del formulario; sólo con `canAttach`. */
+export interface PendienteFormAttach {
+  /** Sin él hay «Detalle» pero no «Archivos». */
+  upload?: (file: PreparedPendienteFile, kind: StaffPendingFileKind) => Promise<StaffPendingFileUploadResult>;
+  /** Un `setState` de la lista de archivos del borrador. */
+  onFilesChange: (update: (prev: PendienteAttachment[]) => PendienteAttachment[]) => void;
 }
 
 /** Lo que manda el anfitrión, limpio: id y nombre no vacíos, sin ids repetidos. */
@@ -117,6 +145,8 @@ export interface PendienteCreateFormProps {
   onSubmit: () => void;
   /** Sube cuando la bandeja pide mover el foco al botón de enviar (tras un rechazo). */
   focusSubmitKey: number;
+  /** Ausente = el formulario es el de 2.11 (sin «Detalle» ni «Archivos»). */
+  attach?: PendienteFormAttach;
 }
 
 /**
@@ -133,6 +163,7 @@ export function PendienteCreateForm({
   error,
   onSubmit,
   focusSubmitKey,
+  attach,
 }: PendienteCreateFormProps) {
   const baseId = useId();
   const assigneeLabelId = `${baseId}-assignee`;
@@ -141,6 +172,8 @@ export function PendienteCreateForm({
   const taskId = `${baseId}-task`;
   const counterId = `${baseId}-counter`;
   const urgencyLabelId = `${baseId}-urgency`;
+  const detailId = `${baseId}-detail`;
+  const detailCounterId = `${baseId}-detail-counter`;
   const optionId = (index: number) => `${baseId}-person-${index}`;
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -264,7 +297,11 @@ export function PendienteCreateForm({
 
   const length = draft.title.length;
   const near = length >= PENDIENTE_TITLE_MAX ? 'full' : length >= TITLE_NEAR_LIMIT ? 'near' : undefined;
-  const valid = draft.person !== null && draft.title.trim() !== '';
+  const filesBusy = attach ? draft.files.some((file) => file.status === 'preparing' || file.status === 'uploading') : false;
+  const valid = draft.person !== null && draft.title.trim() !== '' && !filesBusy;
+  const detailLength = draft.detail.length;
+  const detailNear =
+    detailLength >= PENDIENTE_TEXT_MAX ? 'full' : detailLength >= DETAIL_NEAR_LIMIT ? 'near' : undefined;
 
   return (
     <form
@@ -450,6 +487,41 @@ export function PendienteCreateForm({
               })}
             </div>
           </div>
+
+          {attach ? (
+            <div className="pr-pendientes__field">
+              <label className="pr-pendientes__label" htmlFor={detailId}>
+                {labels.detail} <span className="pr-pendientes__optional">{labels.detailOptional}</span>
+              </label>
+              <textarea
+                id={detailId}
+                className="pr-pendientes__textarea"
+                data-size="detail"
+                rows={3}
+                maxLength={PENDIENTE_TEXT_MAX}
+                placeholder={labels.detailPlaceholder}
+                aria-describedby={detailCounterId}
+                value={draft.detail}
+                onChange={(event) => onDraftChange({ detail: event.target.value.slice(0, PENDIENTE_TEXT_MAX) })}
+              />
+              <span id={detailCounterId} className="pr-pendientes__counter" data-near={detailNear}>
+                {labels.charCount(detailLength, PENDIENTE_TEXT_MAX)}
+              </span>
+            </div>
+          ) : null}
+
+          {attach?.upload ? (
+            <PendienteAttachments
+              value={draft.files}
+              onChange={(update) =>
+                attach.onFilesChange(typeof update === 'function' ? update : () => update)
+              }
+              upload={attach.upload}
+              kind="create"
+              max={PENDIENTE_CREATE_FILES_MAX}
+              disabled={submitting}
+            />
+          ) : null}
 
           {error ? (
             <p className="pr-pendientes__form-error" role="alert">

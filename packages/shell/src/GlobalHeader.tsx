@@ -186,6 +186,11 @@ export function GlobalHeader({
             onLoadPeople={shell.loadPendingPeople}
             onCreate={shell.createPendiente}
             onCreated={shell.refreshPendientes ?? shell.refreshNotifications}
+            onUploadFile={shell.uploadPendienteFile}
+            onLoadPendiente={shell.loadPendiente}
+            onClosePendiente={shell.closePendiente}
+            onPendienteClosed={shell.refreshPendientes ?? shell.refreshNotifications}
+            fileHref={shell.pendienteFileHref}
           />
         ) : null}
         <NotificationCenter
