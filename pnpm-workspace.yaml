@@ -19,3 +19,10 @@ overrides:
   nanoid@^3.3.0: 3.3.18
   esbuild@^0.27.0: ^0.28.2
   brace-expansion@^5.0.0: ^5.0.9
+  cross-spawn@^7.0.0: ^7.1.1
+  ws@^8.0.0: ^8.23.0
+  minimatch@^11.0.0: 11.0.10
+  # tar 8 fixes 22 advisories. Its only consumer is @mapbox/node-pre-gyp (via @vercel/nft), whose
+  # install/package commands still use the tar 7 API and are not used here.
+  # Remove when node-pre-gyp supports tar 8.
+  tar@^7.0.0: ~8.0.2
