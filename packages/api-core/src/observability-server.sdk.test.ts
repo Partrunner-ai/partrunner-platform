@@ -71,7 +71,10 @@ async function run(
   path = '/api/route',
   options: { install?: boolean; destroyAfter?: number; wait?: number } = {}
 ): Promise<void> {
+  let handlerStarted!: () => void;
+  const started = new Promise<void>(resolve => (handlerStarted = resolve));
   server = http.createServer((req, res) => {
+    handlerStarted();
     void Promise.resolve(handler(req, res)).catch(() => res.end());
   });
   await new Promise<void>(resolve => server!.listen(0, '127.0.0.1', resolve));
@@ -82,7 +85,9 @@ async function run(
       res.on('end', () => resolve());
     });
     req.on('error', () => resolve());
-    if (options.destroyAfter) setTimeout(() => req.destroy(), options.destroyAfter);
+    // The client leaves while the handler runs. Counted from the start of the handler, not from the
+    // send: a slow event loop can delay the request past a fixed delay, and then no handler runs.
+    if (options.destroyAfter) void started.then(() => setTimeout(() => req.destroy(), options.destroyAfter));
   });
   await tick(options.wait ?? 120);
   await Sentry.flush(1000);
@@ -415,11 +420,14 @@ describe('real @sentry/node, default integrations', () => {
       await new Promise<void>(resolve => server!.listen(0, '127.0.0.1', resolve));
       const port = (server.address() as AddressInfo).port;
       const get = () =>
-        new Promise<void>(resolve => {
-          http.get({ port, path: '/api/same', agent: false }, res => {
-            res.resume();
-            res.on('end', () => resolve());
-          });
+        new Promise<void>((resolve, reject) => {
+          // A failed request fails the test at once instead of hanging until the timeout.
+          http
+            .get({ port, path: '/api/same', agent: false }, res => {
+              res.resume();
+              res.on('end', () => resolve());
+            })
+            .on('error', reject);
         });
       await Promise.all([get(), get()]);
       await tick(60);
@@ -449,11 +457,14 @@ describe('real @sentry/node, default integrations', () => {
       bStarts: 'after-install' | 'before-install' = 'after-install'
     ) => {
       const get = (port: number, path: string) =>
-        new Promise<void>(resolve => {
-          http.get({ port, path, agent: false }, res => {
-            res.resume();
-            res.on('end', () => resolve());
-          });
+        new Promise<void>((resolve, reject) => {
+          // A failed request fails the test at once instead of hanging until the timeout.
+          http
+            .get({ port, path, agent: false }, res => {
+              res.resume();
+              res.on('end', () => resolve());
+            })
+            .on('error', reject);
         });
       let installed!: () => void;
       const aInstalled = new Promise<void>(resolve => (installed = resolve));
