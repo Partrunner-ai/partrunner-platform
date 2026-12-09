@@ -434,8 +434,20 @@ describe('real @sentry/node, default integrations', () => {
       expect(errorLevel().length).toBeGreaterThanOrEqual(1);
     });
 
-    /** Two cold requests in flight: A (install, captures) and B (silent 500). B must always get an error-level event. */
-    const twoCold = async (a: (res: http.ServerResponse) => Promise<void>, aStatus = 200, b?: () => void, bValue = 'HTTP 500 GET /api/b') => {
+    /**
+     * Two requests in flight: A (cold: it installs inside its own request, then captures) and B
+     * (silent 500). B must always get an error-level event.
+     * The order is fixed, never left to two sockets: by default B starts after A installed, while A is
+     * still in flight. With `bStarts: 'before-install'` B is cold too: it has no record, so a log in it
+     * cannot be tied to it (see N5).
+     */
+    const twoCold = async (
+      a: (res: http.ServerResponse) => Promise<void>,
+      aStatus = 200,
+      b?: () => void,
+      bValue = 'HTTP 500 GET /api/b',
+      bStarts: 'after-install' | 'before-install' = 'after-install'
+    ) => {
       const get = (port: number, path: string) =>
         new Promise<void>(resolve => {
           http.get({ port, path, agent: false }, res => {
@@ -443,16 +455,22 @@ describe('real @sentry/node, default integrations', () => {
             res.on('end', () => resolve());
           });
         });
+      let installed!: () => void;
+      const aInstalled = new Promise<void>(resolve => (installed = resolve));
+      let started!: () => void;
+      const bStarted = new Promise<void>(resolve => (started = resolve));
       server = http.createServer((req, res) => {
         void (async () => {
           if (req.url === '/api/a') {
             console.error = () => {};
             handle = installServerErrorCapture({ sentry: Sentry, lateErrorDelayMs: 40 });
+            installed();
             await tick(5);
             await a(res);
             res.statusCode = aStatus;
             res.end('x');
           } else {
+            started();
             await tick(150);
             b?.();
             res.statusCode = 500;
@@ -462,7 +480,17 @@ describe('real @sentry/node, default integrations', () => {
       });
       await new Promise<void>(resolve => server!.listen(0, '127.0.0.1', resolve));
       const port = (server.address() as AddressInfo).port;
-      await Promise.all([get(port, '/api/a'), get(port, '/api/b')]);
+      const requests: Array<Promise<void>> = [];
+      if (bStarts === 'after-install') {
+        requests.push(get(port, '/api/a'));
+        await aInstalled;
+        requests.push(get(port, '/api/b'));
+      } else {
+        requests.push(get(port, '/api/b'));
+        await bStarted;
+        requests.push(get(port, '/api/a'));
+      }
+      await Promise.all(requests);
       await tick(120);
       await Sentry.flush(1000);
       expect(sent.some(e => e.level === 'error' && e.value === bValue)).toBe(true);
@@ -502,6 +530,32 @@ describe('real @sentry/node, default integrations', () => {
         () => console.error(new Error('b logged')),
         'b logged' // the real cause is the error-level event of B
       );
+    });
+
+    it('B began before the install, silent 500: B has an error-level event', async () => {
+      await twoCold(
+        async () => {
+          Sentry.captureException(new Error('a handled'));
+          await tick(20);
+        },
+        200,
+        undefined,
+        'HTTP 500 GET /api/b',
+        'before-install'
+      );
+    });
+
+    it('B began before the install, console.error + 500: the synthetic event, and the log as a warning', async () => {
+      await twoCold(
+        async () => {
+          Sentry.captureException(new Error('a handled'));
+        },
+        200,
+        () => console.error(new Error('b logged')),
+        'HTTP 500 GET /api/b',
+        'before-install'
+      );
+      expect(sent.some(e => e.level === 'warning' && e.value === 'b logged')).toBe(true);
     });
 
     it('an error-level capture during startup, then a cold 500, still sends the synthetic event', async () => {
