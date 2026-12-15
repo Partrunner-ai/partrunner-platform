@@ -2701,3 +2701,33 @@ a.pr-sidebar__brand:focus-visible {
 .pr-pdetail:has(.pr-pdetail__viewer) {
   min-height: min(420px, calc(100vh - 160px));
 }
+.pr-pdetail__messages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.pr-pdetail__message {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--pr-radius-sm, 10px);
+  background: color-mix(in srgb, var(--pr-border) 30%, var(--pr-elevated));
+}
+.pr-pdetail__message-meta,
+.pr-pdetail__more {
+  margin: 0;
+  color: var(--pr-fg-muted);
+  font-size: 12px;
+}
+.pr-pdetail__message-meta b {
+  color: var(--pr-fg);
+}
+.pr-pdetail__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+}

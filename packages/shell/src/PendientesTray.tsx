@@ -501,7 +501,7 @@ export function PendientesTray({
       );
     }
     const files = canAttach && typeof item.fileCount === 'number' && item.fileCount > 0 ? item.fileCount : 0;
-    const opensDetail = canOpenDetail && (item.manual === true || files > 0);
+    const opensDetail = canOpenDetail && (item.manual === true || item.opensDetail === true || files > 0);
     const clip =
       files > 0 ? (
         <span className="pr-pendientes__clip" title={labels.fileCount(files)}>

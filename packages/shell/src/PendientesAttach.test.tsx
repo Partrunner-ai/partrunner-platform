@@ -131,6 +131,79 @@ describe('canAttach gate', () => {
   });
 });
 
+describe('read-only detail from a non-manual row', () => {
+  const roState: StaffPendientesState = {
+    ...base,
+    canAttach: true,
+    items: [
+      { id: 'f1', bucket: 'mine', verb: 'Aclarar', queue: 'FDS', title: 'Aclaración S24', href: 'https://nexus.partrunner.ai/fds/1', opensDetail: true },
+      { id: 'q1', bucket: 'mine', verb: 'Aprobar', queue: 'Tarifas', title: 'Tarifa norte', href: 'https://nexus.partrunner.ai/t/1' },
+    ],
+  };
+  const roDetail: StaffPendienteDetail = {
+    ...detail,
+    id: 'f1',
+    itemId: 'f1',
+    title: 'Aclaración S24',
+    detail: null,
+    files: [],
+    createdBy: { id: '', name: null },
+    readOnly: true,
+    blocks: [
+      { kind: 'text', label: 'Qué necesita FDS', text: 'Comprobante\nde pago' },
+      {
+        kind: 'messages',
+        label: 'Lo que escribió la flota',
+        more: 2,
+        items: [{ id: 'a', text: '<b>AYUDA</b>\npor favor', at: null, author: 'Rodrigo' }],
+      },
+    ],
+    links: [
+      { label: 'Abrir ticket en FDS', href: 'https://fds.example.com/t/1' },
+      { label: 'Ver hilo en Slack', href: 'https://slack.example.com/a' },
+    ],
+  };
+
+  it('opens the detail from the title and keeps the Abrir link', async () => {
+    const { user, value } = setup({ loadPendiente: vi.fn().mockResolvedValue(roDetail) }, roState);
+    await user.click(trigger());
+    expect(screen.getAllByRole('button', { name: /^Ver detalle/ })).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: /^Abrir/ })).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: /^Ver detalle/ }));
+    expect(value.loadPendiente).toHaveBeenCalledWith('f1');
+    await screen.findByRole('heading', { name: 'Aclaración S24' });
+  });
+
+  it('shows blocks as plain text, hides actions and state, and links the safe hrefs', async () => {
+    const { user } = setup({ loadPendiente: vi.fn().mockResolvedValue(roDetail) }, roState);
+    await user.click(trigger());
+    await user.click(screen.getByRole('button', { name: /^Ver detalle/ }));
+    await screen.findByRole('heading', { name: 'Aclaración S24' });
+    expect(screen.getByText(/Comprobante/).textContent).toBe('Comprobante\nde pago');
+    // Message text is text, never HTML.
+    expect(screen.getByText(/AYUDA/).textContent).toBe('<b>AYUDA</b>\npor favor');
+    expect(document.querySelector('.pr-pdetail__message .pr-pdetail__text b')).toBeNull();
+    expect(screen.getByText('y 2 más en el ticket')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Hecho' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancelar pendiente' })).toBeNull();
+    expect(screen.queryByText('Abierto')).toBeNull();
+    expect(screen.queryByText(/Urgencia/)).toBeNull();
+    expect(screen.queryByText('Lo pidió')).toBeNull();
+    const primary = screen.getByRole('link', { name: 'Abrir ticket en FDS' });
+    expect(primary.getAttribute('href')).toBe('https://fds.example.com/t/1');
+    expect(primary.getAttribute('target')).toBe('_blank');
+    expect(primary.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(primary.className).toContain('pr-pendientes__submit');
+    expect(screen.getByRole('link', { name: 'Ver hilo en Slack' }).className).toContain('pr-pendientes__action');
+  });
+
+  it('does not open the detail without canAttach', async () => {
+    const { user } = setup({}, { ...roState, canAttach: false });
+    await user.click(trigger());
+    expect(screen.queryByRole('button', { name: /^Ver detalle/ })).toBeNull();
+  });
+});
+
 describe('create with detail and files', () => {
   it('sends detail and the uploaded fileIds', async () => {
     const { user, value } = setup({}, { ...base, canAttach: true });

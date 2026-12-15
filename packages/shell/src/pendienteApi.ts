@@ -1,5 +1,8 @@
 import type {
+  StaffPendienteBlock,
   StaffPendienteDetail,
+  StaffPendienteLink,
+  StaffPendienteMessage,
   StaffPendienteFile,
   StaffPendingCloseInput,
   StaffPendingCreateInput,
@@ -7,6 +10,7 @@ import type {
   StaffPendingFileKind,
   StaffPendingFileUploadResult,
 } from './StaffShellContext';
+import { isSafePendienteHref } from './pendientes';
 import {
   PENDIENTE_CLOSE_FILES_MAX,
   PENDIENTE_CREATE_FILES_MAX,
@@ -51,6 +55,39 @@ function normalizeFile(value: unknown): StaffPendienteFile | null {
   };
 }
 
+function normalizeMessage(value: unknown): StaffPendienteMessage | null {
+  if (!isRecord(value)) return null;
+  const id = str(value.id);
+  const text = str(value.text);
+  if (!id || !text) return null;
+  return { id, text, at: str(value.at), author: str(value.author) };
+}
+
+function normalizeBlock(value: unknown): StaffPendienteBlock | null {
+  if (!isRecord(value)) return null;
+  const label = str(value.label);
+  if (!label) return null;
+  if (value.kind === 'text') {
+    const text = str(value.text);
+    return text ? { kind: 'text', label, text } : null;
+  }
+  if (value.kind === 'messages') {
+    if (!Array.isArray(value.items)) return null;
+    const items = value.items.map(normalizeMessage).filter((m): m is StaffPendienteMessage => m !== null);
+    const block: StaffPendienteBlock = { kind: 'messages', label, items };
+    if (typeof value.more === 'number' && Number.isInteger(value.more) && value.more > 0) block.more = value.more;
+    return block;
+  }
+  return null;
+}
+
+function normalizeLink(value: unknown): StaffPendienteLink | null {
+  if (!isRecord(value)) return null;
+  const label = str(value.label);
+  if (!label || !isSafePendienteHref(value.href)) return null;
+  return { label, href: value.href };
+}
+
 /**
  * Lee la respuesta de `GET /api/staff-shell/pendientes/[id]`. Algo malformado
  * da `null` (la vista dice que no se pudo cargar); un archivo malo se descarta.
@@ -59,13 +96,15 @@ export function normalizePendienteDetail(value: unknown): StaffPendienteDetail |
   if (!isRecord(value)) return null;
   const id = str(value.id);
   const title = str(value.title);
-  const createdBy = person(value.createdBy);
+  const readOnly = value.readOnly === true;
+  // Un detalle de sólo lectura puede venir sin quien lo pidió.
+  const createdBy = person(value.createdBy) ?? (readOnly ? { id: '', name: null } : null);
   const assignee = person(value.assignee);
   if (!id || !title || !createdBy || !assignee) return null;
   const files = Array.isArray(value.files)
     ? value.files.map(normalizeFile).filter((file): file is StaffPendienteFile => file !== null)
     : [];
-  return {
+  const detail: StaffPendienteDetail = {
     id,
     itemId: str(value.itemId),
     title,
@@ -80,6 +119,16 @@ export function normalizePendienteDetail(value: unknown): StaffPendienteDetail |
     assignee,
     files,
   };
+  if (readOnly) detail.readOnly = true;
+  if (Array.isArray(value.blocks)) {
+    const blocks = value.blocks.map(normalizeBlock).filter((b): b is StaffPendienteBlock => b !== null);
+    if (blocks.length > 0) detail.blocks = blocks;
+  }
+  if (Array.isArray(value.links)) {
+    const links = value.links.map(normalizeLink).filter((l): l is StaffPendienteLink => l !== null);
+    if (links.length > 0) detail.links = links;
+  }
+  return detail;
 }
 
 /** Hecho o cancelado: lo que muestra la nota al cerrar y quita los botones. */

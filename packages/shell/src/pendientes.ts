@@ -66,6 +66,7 @@ function normalizeItem(value: unknown): StaffPendingItem | undefined {
   // A bad count or flag is dropped; the row stays.
   if (isCount(value.fileCount) && value.fileCount > 0) item.fileCount = value.fileCount;
   if (value.manual === true) item.manual = true;
+  if (value.opensDetail === true) item.opensDetail = true;
   return item;
 }
 
