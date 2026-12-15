@@ -127,6 +127,13 @@ describe('normalizePendienteDetail read-only fields', () => {
     expect(normalizePendienteDetail({ ...detailJson })!.readOnly).toBeUndefined();
   });
 
+  it('allows a missing assignee only with readOnly (a team item)', () => {
+    for (const assignee of [undefined, null, { id: '', name: null }]) {
+      expect(normalizePendienteDetail({ ...ro, assignee })!.assignee).toEqual({ id: '', name: null });
+      expect(normalizePendienteDetail({ ...detailJson, assignee })).toBeNull();
+    }
+  });
+
   it('drops malformed blocks, messages and links and keeps the rest', () => {
     const detail = normalizePendienteDetail(ro)!;
     expect(detail.blocks).toEqual([

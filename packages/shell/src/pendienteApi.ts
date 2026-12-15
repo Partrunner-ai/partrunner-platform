@@ -97,9 +97,10 @@ export function normalizePendienteDetail(value: unknown): StaffPendienteDetail |
   const id = str(value.id);
   const title = str(value.title);
   const readOnly = value.readOnly === true;
-  // Un detalle de sólo lectura puede venir sin quien lo pidió.
-  const createdBy = person(value.createdBy) ?? (readOnly ? { id: '', name: null } : null);
-  const assignee = person(value.assignee);
+  // Un detalle de sólo lectura puede venir sin quien lo pidió o sin responsable (un pendiente del equipo).
+  const nobody = readOnly ? { id: '', name: null } : null;
+  const createdBy = person(value.createdBy) ?? nobody;
+  const assignee = person(value.assignee) ?? nobody;
   if (!id || !title || !createdBy || !assignee) return null;
   const files = Array.isArray(value.files)
     ? value.files.map(normalizeFile).filter((file): file is StaffPendienteFile => file !== null)

@@ -197,7 +197,8 @@ export interface StaffPendienteDetail {
   /**
    * Detalle de sólo lectura de una fila que no es manual: sin «Hecho» ni
    * «Cancelar», sin estado ni urgencia. `createdBy` puede venir vacío
-   * (`{ id: '', name: null }`) y entonces no se muestra «Lo pidió».
+   * (`{ id: '', name: null }`) y entonces no se muestra «Lo pidió». `assignee`
+   * vacío es un pendiente del equipo, sin responsable.
    */
   readOnly?: boolean;
   /** Bloques de contexto, en texto plano (los saltos de línea se respetan). */

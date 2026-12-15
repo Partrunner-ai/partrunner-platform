@@ -327,8 +327,9 @@ type StaffPendienteBlock =
 - Links accept only safe hrefs (`isSafePendienteHref`). An `http(s)` link opens
   in a new tab with `rel="noopener noreferrer"`.
 - `normalizePendienteDetail` drops a malformed block, message or link and keeps
-  the rest. With `readOnly: true`, a missing `createdBy` becomes
-  `{ id: '', name: null }` and the panel hides «Lo pidió».
+  the rest. With `readOnly: true`, a missing `createdBy` or `assignee` becomes
+  `{ id: '', name: null }`. The panel then hides «Lo pidió», or shows «—» as the
+  assignee.
 
 Apps without their own server actions can spread
 `createPendientesHttpClient({ app: '<sub>' })` into the context. It calls
