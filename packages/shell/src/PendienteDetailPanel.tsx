@@ -533,7 +533,7 @@ export function PendienteDetailPanel({
       ) : null}
 
       {links.length > 0 ? (
-        <div className="pr-pendientes__form-footer pr-pdetail__buttons">
+        <div className="pr-pendientes__form-footer pr-pdetail__buttons pr-pdetail__links">
           {links.map((link, index) => {
             const external = /^https?:\/\//i.test(link.href);
             return (

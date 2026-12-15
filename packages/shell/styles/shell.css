@@ -2724,6 +2724,14 @@ a.pr-sidebar__brand:focus-visible {
 .pr-pdetail__message-meta b {
   color: var(--pr-fg);
 }
+/* On a phone the two links do not fit in one line: each takes its own. */
+.pr-pdetail__links {
+  flex-wrap: wrap;
+}
+.pr-pdetail__links > .pr-pdetail__link {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
 .pr-pdetail__link {
   display: inline-flex;
   align-items: center;
