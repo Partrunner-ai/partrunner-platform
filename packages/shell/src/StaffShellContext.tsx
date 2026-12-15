@@ -95,6 +95,12 @@ export interface StaffPendingItem {
    * el detalle en la bandeja. Una fila con `fileCount` también lo abre.
    */
   manual?: boolean;
+  /**
+   * La fila no es manual pero su título abre un detalle de sólo lectura (con
+   * `canAttach`, `loadPendiente` y `pendienteFileHref`). La fila conserva su
+   * enlace «Abrir».
+   */
+  opensDetail?: boolean;
 }
 
 export interface StaffPendingAppCount {
@@ -188,6 +194,40 @@ export interface StaffPendienteDetail {
   createdBy: { id: string; name: string | null };
   assignee: { id: string; name: string | null };
   files: StaffPendienteFile[];
+  /**
+   * Detalle de sólo lectura de una fila que no es manual: sin «Hecho» ni
+   * «Cancelar», sin estado ni urgencia. `createdBy` puede venir vacío
+   * (`{ id: '', name: null }`) y entonces no se muestra «Lo pidió». `assignee`
+   * vacío es un pendiente del equipo, sin responsable.
+   */
+  readOnly?: boolean;
+  /** Bloques de contexto, en texto plano (los saltos de línea se respetan). */
+  blocks?: StaffPendienteBlock[];
+  /** Acciones al pie; la primera es la principal. Sólo hrefs seguros. */
+  links?: StaffPendienteLink[];
+}
+
+/** Un bloque de contexto de un detalle de sólo lectura. */
+export type StaffPendienteBlock =
+  | { kind: 'text'; label: string; text: string }
+  | {
+      kind: 'messages';
+      label: string;
+      items: StaffPendienteMessage[];
+      /** Mensajes más viejos que no se muestran. */
+      more?: number;
+    };
+
+export interface StaffPendienteMessage {
+  id: string;
+  text: string;
+  at: string | null;
+  author: string | null;
+}
+
+export interface StaffPendienteLink {
+  label: string;
+  href: string;
 }
 
 export interface StaffPendingCloseInput {

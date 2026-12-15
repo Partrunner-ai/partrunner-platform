@@ -204,6 +204,12 @@ describe('pendientes in the snapshot', () => {
     expect(parsed.pendientes?.canAttach).toBe(true);
   });
 
+  it('keeps opensDetail only when true', () => {
+    const read = (extra: Record<string, unknown>) => normalizePendientes({ ...block, items: [{ ...item, ...extra }] })!.items[0]!;
+    expect(read({ opensDetail: true })).toMatchObject({ opensDetail: true });
+    for (const opensDetail of [false, 'true', 1]) expect('opensDetail' in read({ opensDetail })).toBe(false);
+  });
+
   it('keeps fileCount as a positive integer and manual only when true', () => {
     const read = (extra: Record<string, unknown>) => normalizePendientes({ ...block, items: [{ ...item, ...extra }] })!.items[0]!;
     expect(read({ fileCount: 3, manual: true })).toMatchObject({ fileCount: 3, manual: true });

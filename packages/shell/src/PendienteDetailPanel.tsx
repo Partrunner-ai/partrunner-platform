@@ -7,7 +7,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import { AlertCircle, Download, FileText, X } from 'lucide-react';
+import { AlertCircle, Download, ExternalLink, FileText, X } from 'lucide-react';
 import type {
   StaffPendienteDetail,
   StaffPendienteFile,
@@ -24,6 +24,7 @@ import {
   type PendienteAttachment,
 } from './PendienteAttachments';
 import { buildPendienteClosePayload, isPendienteClosed } from './pendienteApi';
+import { isSafePendienteHref } from './pendientes';
 import { PendienteEscapeContext } from './pendienteEscape';
 import {
   PENDIENTE_CLOSE_FILES_MAX,
@@ -257,12 +258,15 @@ export function PendienteDetailPanel({
   const info = stateInfo(detail);
   const closed = info.tone !== 'open';
   const closeItemId = detail.itemId ?? itemId ?? null;
-  const canClose = !closed && onClosePendiente !== undefined && closeItemId !== null;
+  const readOnly = detail.readOnly === true;
+  const canClose = !readOnly && !closed && onClosePendiente !== undefined && closeItemId !== null;
   const createFiles = detail.files.filter((file) => file.kind !== 'close');
   const closeFiles = detail.files.filter((file) => file.kind === 'close');
   const due = formatDate(detail.dueAt);
   const overdue = !closed && detail.dueAt !== null && new Date(detail.dueAt).getTime() < now().getTime();
   const created = formatDate(detail.createdAt);
+  const blocks = detail.blocks ?? [];
+  const links = (detail.links ?? []).filter((link) => isSafePendienteHref(link.href));
   const closedAt = formatDate(detail.doneAt);
   const urgency = detail.urgency.toLowerCase();
   const titleId = `${baseId}-title`;
@@ -347,25 +351,63 @@ export function PendienteDetailPanel({
   return (
     <article className="pr-pdetail" aria-labelledby={titleId}>
       <div className="pr-pdetail__body">
-        <div className="pr-pdetail__tags">
-          <span className="pr-pdetail__state" data-tone={info.tone}>
-            {info.label}
-          </span>
-          <span className="pr-pdetail__urgency" data-urgency={urgency}>
-            <span className="pr-pendientes__segment-dot" aria-hidden />
-            Urgencia {URGENCY[urgency] ?? detail.urgency}
-          </span>
-        </div>
+        {readOnly ? null : (
+          <div className="pr-pdetail__tags">
+            <span className="pr-pdetail__state" data-tone={info.tone}>
+              {info.label}
+            </span>
+            <span className="pr-pdetail__urgency" data-urgency={urgency}>
+              <span className="pr-pendientes__segment-dot" aria-hidden />
+              Urgencia {URGENCY[urgency] ?? detail.urgency}
+            </span>
+          </div>
+        )}
         <h3 className="pr-pdetail__title" id={titleId}>
           {detail.title}
         </h3>
         {detail.detail ? <p className="pr-pdetail__text">{detail.detail}</p> : null}
 
+        {blocks.map((block, index) => (
+          <section key={index} className="pr-pdetail__section" aria-label={block.label}>
+            <h4 className="pr-pdetail__subhead">{block.label}</h4>
+            {block.kind === 'text' ? (
+              <p className="pr-pdetail__text">{block.text}</p>
+            ) : (
+              <>
+                <ul className="pr-pdetail__messages">
+                  {block.items.map((message) => {
+                    const at = formatDate(message.at);
+                    return (
+                      <li key={message.id} className="pr-pdetail__message">
+                        {message.author || at ? (
+                          <span className="pr-pdetail__message-meta">
+                            {message.author ? <b>{message.author}</b> : null}
+                            {message.author && at ? ' · ' : null}
+                            {at}
+                          </span>
+                        ) : null}
+                        <p className="pr-pdetail__text">{message.text}</p>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {block.more ? (
+                  <p className="pr-pdetail__more">
+                    y {block.more} más en el ticket
+                  </p>
+                ) : null}
+              </>
+            )}
+          </section>
+        ))}
+
         <dl className="pr-pdetail__facts">
-          <div>
-            <dt>Lo pidió</dt>
-            <dd>{detail.createdBy.name ?? '—'}</dd>
-          </div>
+          {detail.createdBy.id !== '' || detail.createdBy.name !== null || !readOnly ? (
+            <div>
+              <dt>Lo pidió</dt>
+              <dd>{detail.createdBy.name ?? '—'}</dd>
+            </div>
+          ) : null}
           <div>
             <dt>Para</dt>
             <dd>{detail.assignee.name ?? '—'}</dd>
@@ -487,6 +529,25 @@ export function PendienteDetailPanel({
           <button type="button" className="pr-pendientes__action" onClick={() => startClose('cancel')}>
             Cancelar pendiente
           </button>
+        </div>
+      ) : null}
+
+      {links.length > 0 ? (
+        <div className="pr-pendientes__form-footer pr-pdetail__buttons pr-pdetail__links">
+          {links.map((link, index) => {
+            const external = /^https?:\/\//i.test(link.href);
+            return (
+              <a
+                key={`${link.href}-${index}`}
+                className={index === 0 ? 'pr-pendientes__submit pr-pdetail__link' : 'pr-pendientes__action pr-pdetail__link'}
+                href={link.href}
+                {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              >
+                {link.label}
+                {external ? <ExternalLink size={14} aria-hidden /> : null}
+              </a>
+            );
+          })}
         </div>
       ) : null}
 

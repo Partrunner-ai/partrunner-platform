@@ -95,6 +95,72 @@ describe('normalizePendienteDetail', () => {
   });
 });
 
+describe('normalizePendienteDetail read-only fields', () => {
+  const ro = {
+    ...detailJson,
+    createdBy: undefined,
+    readOnly: true,
+    blocks: [
+      { kind: 'text', label: 'Qué necesita FDS', text: 'Comprobante' },
+      { kind: 'text', label: '', text: 'sin etiqueta' },
+      { kind: 'other', label: 'x' },
+      {
+        kind: 'messages',
+        label: 'Flota',
+        more: 3,
+        items: [{ id: 'm1', text: 'hola', at: '2026-12-14T18:39:00Z', author: 'Rodrigo' }, { id: 'm2' }, { id: 'm3', text: 'sin autor' }],
+      },
+    ],
+    links: [
+      { label: 'Abrir ticket', href: 'https://fds.example.com/t/1' },
+      { label: 'Malo', href: 'javascript:alert(1)' },
+      { label: '', href: '/x' },
+      { label: 'Interno', href: '/tickets/1' },
+    ],
+  };
+
+  it('allows a missing createdBy only with readOnly', () => {
+    const detail = normalizePendienteDetail(ro)!;
+    expect(detail.readOnly).toBe(true);
+    expect(detail.createdBy).toEqual({ id: '', name: null });
+    expect(normalizePendienteDetail({ ...ro, readOnly: undefined })).toBeNull();
+    expect(normalizePendienteDetail({ ...detailJson })!.readOnly).toBeUndefined();
+  });
+
+  it('allows a missing assignee only with readOnly (a team item)', () => {
+    for (const assignee of [undefined, null, { id: '', name: null }]) {
+      expect(normalizePendienteDetail({ ...ro, assignee })!.assignee).toEqual({ id: '', name: null });
+      expect(normalizePendienteDetail({ ...detailJson, assignee })).toBeNull();
+    }
+  });
+
+  it('drops malformed blocks, messages and links and keeps the rest', () => {
+    const detail = normalizePendienteDetail(ro)!;
+    expect(detail.blocks).toEqual([
+      { kind: 'text', label: 'Qué necesita FDS', text: 'Comprobante' },
+      {
+        kind: 'messages',
+        label: 'Flota',
+        more: 3,
+        items: [
+          { id: 'm1', text: 'hola', at: '2026-12-14T18:39:00Z', author: 'Rodrigo' },
+          { id: 'm3', text: 'sin autor', at: null, author: null },
+        ],
+      },
+    ]);
+    expect(detail.links).toEqual([
+      { label: 'Abrir ticket', href: 'https://fds.example.com/t/1' },
+      { label: 'Interno', href: '/tickets/1' },
+    ]);
+  });
+
+  it('leaves blocks and links out when none is valid', () => {
+    const detail = normalizePendienteDetail({ ...ro, blocks: [{}], links: 'x' })!;
+    expect(detail.blocks).toBeUndefined();
+    expect(detail.links).toBeUndefined();
+  });
+});
+
 describe('createPendientesHttpClient', () => {
   const prepared = {
     blob: new Blob(['x'], { type: 'image/jpeg' }),

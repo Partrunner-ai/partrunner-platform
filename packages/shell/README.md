@@ -306,6 +306,31 @@ closePendiente?: (input: { id: string; action: 'done' | 'cancel'; note?: string;
 pendienteFileHref?: (fileId: string) => string;
 ```
 
+### Read-only detail for a row that is not manual
+
+A row with `opensDetail: true` opens its detail from the title, like a manual
+row (same gate: `canAttach`, `loadPendiente`, `pendienteFileHref`). The row
+keeps its «Abrir» link. All new fields are optional; 2.12 hosts do not change.
+
+```ts
+StaffPendingItem.opensDetail?: boolean;
+StaffPendienteDetail.readOnly?: boolean; // no Hecho / Cancelar, no state or urgency tags
+StaffPendienteDetail.blocks?: StaffPendienteBlock[];
+StaffPendienteDetail.links?: { label: string; href: string }[]; // first = primary
+type StaffPendienteBlock =
+  | { kind: 'text'; label: string; text: string }
+  | { kind: 'messages'; label: string; items: { id: string; text: string; at: string | null; author: string | null }[]; more?: number };
+```
+
+- Text is plain text; line breaks are kept, HTML is never read.
+- `more` is the count of older messages not shown («y N más en el ticket»).
+- Links accept only safe hrefs (`isSafePendienteHref`). An `http(s)` link opens
+  in a new tab with `rel="noopener noreferrer"`.
+- `normalizePendienteDetail` drops a malformed block, message or link and keeps
+  the rest. With `readOnly: true`, a missing `createdBy` or `assignee` becomes
+  `{ id: '', name: null }`. The panel then hides «Lo pidió», or shows «—» as the
+  assignee.
+
 Apps without their own server actions can spread
 `createPendientesHttpClient({ app: '<sub>' })` into the context. It calls
 `/api/staff-shell/pendientes` on the same origin and maps every refusal to
